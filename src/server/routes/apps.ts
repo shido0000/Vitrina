@@ -44,12 +44,33 @@ const requestLimiter = rateLimit({
 });
 
 const createAppSchema = z.object({
-  name: z.string().trim().min(2).max(120),
-  description: z.string().trim().min(10).max(4000),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'El nombre debe tener al menos 2 caracteres.')
+    .max(120, 'El nombre es demasiado largo (máx. 120 caracteres).'),
+  description: z
+    .string()
+    .trim()
+    .min(3, 'La descripción debe tener al menos 3 caracteres.')
+    .max(4000, 'La descripción es demasiado larga (máx. 4000 caracteres).'),
   type: z.enum(['DOWNLOAD', 'WEB']),
-  price: z.coerce.number().min(0).max(100000),
-  currency: z.string().trim().min(3).max(5).default('USD'),
-  maxActivations: z.coerce.number().int().min(1).max(500).default(5),
+  price: z.coerce
+    .number()
+    .min(0, 'El precio no puede ser negativo.')
+    .max(100000, 'El precio supera el límite permitido.'),
+  currency: z
+    .string()
+    .trim()
+    .min(3, 'La moneda debe tener al menos 3 letras (ej: USD).')
+    .max(5, 'La moneda no debe superar 5 letras.')
+    .default('USD'),
+  maxActivations: z.coerce
+    .number()
+    .int('Las activaciones deben ser un número entero.')
+    .min(1, 'Mínimo 1 activación.')
+    .max(500, 'Máximo 500 activaciones.')
+    .default(5),
   coverImage: z.string().trim().max(500).optional().nullable(),
 });
 
@@ -64,10 +85,22 @@ const requestAppSchema = z.object({
 });
 
 const createVersionMetaSchema = z.object({
-  version: z.string().trim().min(1).max(50),
+  version: z
+    .string()
+    .trim()
+    .min(1, 'Indica el número de versión.')
+    .max(50, 'La versión es demasiado larga.'),
   changelog: z.string().trim().max(4000).optional(),
-  externalUrl: z.string().trim().url().optional(),
-  checksum: z.string().trim().regex(/^[a-fA-F0-9]{64}$/).optional(),
+  externalUrl: z
+    .string()
+    .trim()
+    .url('La URL externa no es válida (debe empezar por https://).')
+    .optional(),
+  checksum: z
+    .string()
+    .trim()
+    .regex(/^[a-fA-F0-9]{64}$/, 'El SHA-256 debe tener exactamente 64 caracteres hexadecimales.')
+    .optional(),
 });
 
 function validateSafeExternalUrl(raw: string): string {

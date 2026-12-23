@@ -16,10 +16,22 @@ async function parseResponse<T>(res: Response): Promise<T> {
   const isJson = res.headers.get('content-type')?.includes('application/json');
   const data = isJson ? await res.json() : null;
   if (!res.ok) {
-    const message =
+    const baseMsg =
       (data && typeof data === 'object' && 'error' in data && String(data.error)) ||
       `Error HTTP ${res.status}`;
-    throw new Error(message);
+    const details =
+      data &&
+      typeof data === 'object' &&
+      'details' in data &&
+      Array.isArray(data.details)
+        ? data.details
+            .map((d: { path?: string; message?: string }) =>
+              d.path ? `${d.path}: ${d.message ?? ''}` : d.message ?? '',
+            )
+            .filter(Boolean)
+            .join(' · ')
+        : '';
+    throw new Error(details ? `${baseMsg} (${details})` : baseMsg);
   }
   return data as T;
 }
