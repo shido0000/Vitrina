@@ -1,0 +1,3 @@
+Vector Forge Studio v3.1.0
+Editor vectorial técnico con exportación SVG limpia.
+Licencia comercial válida hasta en 3 equipos simultáneos.

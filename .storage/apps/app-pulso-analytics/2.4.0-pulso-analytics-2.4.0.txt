@@ -1,0 +1,3 @@
+Pulso Analytics v2.4.0
+Paquete de distribución oficial de Vitrina.
+Ejecuta el instalador en macOS, Windows o Linux e introduce tu clave de licencia.
