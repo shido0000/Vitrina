@@ -11,11 +11,13 @@ export type RequestStatus = 'AUTO_APPROVED' | 'DELIVERED' | 'REVOKED';
 
 export interface CurrentUser {
   id: string;
+  username?: string | null;
   email: string;
   displayName: string | null;
   role: AppRole;
   telegramChatId: string | null;
   emailOptIn: boolean;
+  hasPassword?: boolean;
   createdAt?: string;
 }
 

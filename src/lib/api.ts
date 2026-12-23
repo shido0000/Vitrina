@@ -44,6 +44,56 @@ export const api = {
       await authFetch('/api/auth/bootstrap-admin', { method: 'POST' }),
     ),
 
+  setupAdmin: async (payload: {
+    username: string;
+    password: string;
+    email?: string;
+  }) => {
+    const res = await fetch('/api/auth/setup-admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return parseResponse<{ token: string; user: CurrentUser }>(res);
+  },
+
+  loginWithPassword: async (payload: {
+    identifier: string;
+    password: string;
+  }) => {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return parseResponse<{ token: string; user: CurrentUser }>(res);
+  },
+
+  registerWithPassword: async (payload: {
+    username: string;
+    email: string;
+    password: string;
+  }) => {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    return parseResponse<{ token: string; user: CurrentUser }>(res);
+  },
+
+  changePassword: async (payload: {
+    currentPassword?: string;
+    newPassword?: string;
+    newUsername?: string;
+  }) =>
+    parseResponse<{ ok: boolean; user: CurrentUser }>(
+      await authFetch('/api/auth/change-password', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    ),
+
   linkTelegram: async (chatId: string) =>
     parseResponse<{ ok: boolean; telegramChatId: string }>(
       await authFetch('/api/auth/telegram/link', {

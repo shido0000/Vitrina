@@ -31,6 +31,8 @@ export const requestStatusEnum = pgEnum('request_status', [
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
   uid: text('uid').notNull().unique(),
+  username: text('username'),
+  passwordHash: text('password_hash'),
   email: text('email').notNull().unique(),
   displayName: text('display_name'),
   role: roleEnum('role').default('USER').notNull(),

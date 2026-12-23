@@ -5,12 +5,15 @@ import { db } from '../../db/index.ts';
 import { users } from '../../db/schema.ts';
 import { adminAuth } from '../../lib/firebase-admin.ts';
 import { adminEmailSet } from '../env.ts';
+import { verifySessionToken } from '../services/credentials.ts';
 
 export type AppRole = 'USER' | 'OWNER' | 'ADMIN';
 
 export interface DbUser {
   id: string;
   uid: string;
+  username: string | null;
+  passwordHash: string | null;
   email: string;
   displayName: string | null;
   role: AppRole;
@@ -84,6 +87,25 @@ export async function syncFirebaseUser(params: {
   }
 }
 
+async function resolveBearerUser(token: string): Promise<DbUser | null> {
+  const session = verifySessionToken(token);
+  if (session) {
+    const [found] = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, session.sub));
+    return found ?? null;
+  }
+
+  const decoded = await adminAuth.verifyIdToken(token);
+  const email = decoded.email ?? `${decoded.uid}@users.local`;
+  return syncFirebaseUser({
+    uid: decoded.uid,
+    email,
+    displayName: decoded.name ?? null,
+  });
+}
+
 export const requireAuth = async (
   req: AuthRequest,
   res: Response,
@@ -102,13 +124,11 @@ export const requireAuth = async (
   }
 
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    const email = decoded.email ?? `${decoded.uid}@users.local`;
-    const dbUser = await syncFirebaseUser({
-      uid: decoded.uid,
-      email,
-      displayName: decoded.name ?? null,
-    });
+    const dbUser = await resolveBearerUser(token);
+    if (!dbUser) {
+      res.status(401).json({ error: 'No autorizado: sesión no válida.' });
+      return;
+    }
     req.dbUser = dbUser;
     next();
   } catch (error) {
@@ -133,13 +153,8 @@ export const optionalAuth = async (
     return;
   }
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    const email = decoded.email ?? `${decoded.uid}@users.local`;
-    req.dbUser = await syncFirebaseUser({
-      uid: decoded.uid,
-      email,
-      displayName: decoded.name ?? null,
-    });
+    const dbUser = await resolveBearerUser(token);
+    if (dbUser) req.dbUser = dbUser;
   } catch {
     // Ignore invalid optional token
   }

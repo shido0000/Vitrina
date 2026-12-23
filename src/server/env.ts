@@ -7,6 +7,8 @@ const envSchema = z.object({
   BASE_URL: z.string().default('http://localhost:3000'),
   CORS_ORIGIN: z.string().optional().default(''),
   ADMIN_EMAILS: z.string().optional().default(''),
+  ADMIN_USERNAME: z.string().optional().default(''),
+  ADMIN_PASSWORD: z.string().optional().default(''),
 
   S3_ENDPOINT: z.string().optional().default(''),
   S3_REGION: z.string().optional().default('us-east-1'),

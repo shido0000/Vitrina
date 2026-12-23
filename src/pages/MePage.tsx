@@ -34,6 +34,9 @@ export function MePage({ navigate }: MePageProps) {
   const [telegramChatId, setTelegramChatId] = useState('');
   const [emailOptIn, setEmailOptIn] = useState(true);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [newUsername, setNewUsername] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
 
   const loadData = useCallback(async () => {
     if (!user) return;
@@ -61,6 +64,7 @@ export function MePage({ navigate }: MePageProps) {
     if (user) {
       setTelegramChatId(user.telegramChatId ?? '');
       setEmailOptIn(user.emailOptIn);
+      setNewUsername(user.username ?? '');
       loadData();
     }
   }, [user, loadData]);
@@ -190,6 +194,33 @@ export function MePage({ navigate }: MePageProps) {
       setMessage({
         kind: 'err',
         text: err instanceof Error ? err.message : 'Error vinculando Telegram.',
+      });
+    }
+  };
+
+  const handleChangeCredentials = async (e: FormEvent) => {
+    e.preventDefault();
+    setMessage(null);
+    try {
+      await api.changePassword({
+        currentPassword: currentPassword || undefined,
+        newPassword: newPassword || undefined,
+        newUsername:
+          newUsername.trim() && newUsername.trim().toLowerCase() !== (user?.username ?? '')
+            ? newUsername.trim()
+            : undefined,
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      await refreshMe();
+      setMessage({
+        kind: 'ok',
+        text: 'Credenciales actualizadas correctamente.',
+      });
+    } catch (err) {
+      setMessage({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Error actualizando credenciales.',
       });
     }
   };
@@ -637,6 +668,68 @@ export function MePage({ navigate }: MePageProps) {
               </p>
             </div>
           </div>
+
+          <form
+            onSubmit={handleChangeCredentials}
+            className="md:col-span-2 rounded-lg border border-[#E4E5E7] bg-white p-6 space-y-4"
+          >
+            <div>
+              <h2 className="font-display text-lg font-semibold text-[#111315]">
+                Usuario y contraseña
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#596069]">
+                Actualiza tu nombre de usuario o establece una nueva contraseña para entrar sin depender de Google.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-[#111315] mb-1">
+                  Usuario
+                </label>
+                <input
+                  type="text"
+                  value={newUsername}
+                  onChange={(e) => setNewUsername(e.target.value)}
+                  placeholder="mi_usuario"
+                  className="w-full rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-sm text-[#111315] focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </div>
+              {user.hasPassword && (
+                <div>
+                  <label className="block text-xs font-medium text-[#111315] mb-1">
+                    Contraseña actual
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-sm text-[#111315] focus:border-[#1D4ED8] focus:outline-none"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block text-xs font-medium text-[#111315] mb-1">
+                  Nueva contraseña
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="w-full rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-sm text-[#111315] focus:border-[#1D4ED8] focus:outline-none"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-md bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            >
+              Guardar credenciales
+            </button>
+          </form>
         </div>
       )}
     </div>

@@ -101,7 +101,9 @@ async function startServer() {
         paypalConfigured: isPayPalConfigured,
         s3Configured: isS3Configured,
         vapidPublic: isVapidConfigured ? env.VAPID_PUBLIC : null,
-        hasAdmin: Number(adminCount?.value ?? 0) > 0,
+        hasAdmin:
+          Number(adminCount?.value ?? 0) > 0 ||
+          Boolean(env.ADMIN_USERNAME && env.ADMIN_PASSWORD),
       });
     } catch (err) {
       next(err);
