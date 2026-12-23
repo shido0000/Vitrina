@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Nav } from './components/Nav.tsx';
 import { AuthProvider } from './context/AuthContext.tsx';
+import { ThemeProvider, useTheme } from './context/ThemeContext.tsx';
 import { AdminPage } from './pages/AdminPage.tsx';
 import { AppDetailPage } from './pages/AppDetailPage.tsx';
 import { CatalogPage } from './pages/CatalogPage.tsx';
@@ -10,6 +11,7 @@ import { MePage } from './pages/MePage.tsx';
 
 function RouterShell() {
   const [path, setPath] = useState(() => window.location.pathname || '/');
+  const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
     const onPop = () => setPath(window.location.pathname || '/');
@@ -46,33 +48,48 @@ function RouterShell() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F7F7F5] text-[#111315]">
+    <div className="min-h-screen flex flex-col bg-[#F4F5F8] text-[#0F141C] dark:bg-[#0B0E14] dark:text-[#F3F5F9] transition-colors duration-200">
       <Nav path={path} navigate={navigate} />
       <main className="flex-1">{renderPage()}</main>
-      <footer className="border-t border-[#E4E5E7] bg-[#F7F7F5]">
-        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-6 py-8 text-xs text-[#596069]">
-          <p>Vitrina — Marketplace de aplicaciones y licencias</p>
-          <div className="flex items-center gap-6">
+      <footer className="border-t border-[#E2E5EC] bg-white/70 dark:border-[#1E2636] dark:bg-[#0D1119]/80">
+        <div className="mx-auto flex max-w-6xl flex-col sm:flex-row items-center justify-between gap-4 px-6 py-10 text-xs text-[#525B6B] dark:text-[#94A0B5]">
+          <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-3">
+            <span className="font-display text-sm font-bold text-[#0F141C] dark:text-[#F3F5F9]">
+              Vitrina
+            </span>
+            <span aria-hidden="true" className="hidden sm:inline text-[#CBD2DE] dark:text-[#2E394E]">
+              ·
+            </span>
+            <p>Marketplace de aplicaciones y licencias</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-6">
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="hover:text-[#111315] cursor-pointer"
+              className="hover:text-[#0F141C] dark:hover:text-[#F3F5F9] transition-colors cursor-pointer whitespace-nowrap"
             >
               Catálogo
             </button>
             <button
               type="button"
               onClick={() => navigate('/licencias')}
-              className="hover:text-[#111315] cursor-pointer"
+              className="hover:text-[#0F141C] dark:hover:text-[#F3F5F9] transition-colors cursor-pointer whitespace-nowrap"
             >
               Validar licencia
             </button>
             <button
               type="button"
               onClick={() => navigate('/me')}
-              className="hover:text-[#111315] cursor-pointer"
+              className="hover:text-[#0F141C] dark:hover:text-[#F3F5F9] transition-colors cursor-pointer whitespace-nowrap"
             >
               Mis apps
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="hover:text-[#0F141C] dark:hover:text-[#F3F5F9] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
             </button>
           </div>
         </div>
@@ -83,8 +100,10 @@ function RouterShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <RouterShell />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <RouterShell />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

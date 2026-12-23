@@ -9,6 +9,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { CoverMedia } from '../components/CoverMedia.tsx';
 import { ChecksumStatusText } from '../components/StatusText.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { api, formatBytes, formatMoney } from '../lib/api.ts';
@@ -44,6 +45,11 @@ const COVER_PRESETS = [
     src: '/src/assets/images/app_cloud_bridge_1798036904808.jpg',
   },
 ];
+
+const inputClass =
+  'w-full rounded-lg border border-[#D8DCE6] bg-white px-3.5 py-2 text-sm text-[#0F141C] placeholder:text-[#737E92] focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 dark:border-[#242E42] dark:bg-[#0D1119] dark:text-[#F3F5F9] dark:placeholder:text-[#6E7A90] dark:focus:border-[#3B82F6] dark:focus:ring-[#3B82F6]/25';
+
+const labelClass = 'block text-xs font-medium text-[#0F141C] dark:text-[#DCE3F0] mb-1.5';
 
 export function AdminPage({ navigate }: AdminPageProps) {
   const { user, config, loading: authLoading, bootstrapAdmin } = useAuth();
@@ -151,7 +157,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
   if (authLoading) {
     return (
-      <div className="mx-auto max-w-6xl px-6 py-16 text-sm text-[#596069]">
+      <div className="mx-auto max-w-6xl px-6 py-16 text-sm text-[#525B6B] dark:text-[#94A0B5]">
         Verificando sesión...
       </div>
     );
@@ -159,17 +165,17 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md px-6 py-20 text-center space-y-4">
-        <h1 className="font-display text-2xl font-semibold text-[#111315]">
+      <div className="mx-auto max-w-md px-6 py-24 text-center space-y-4">
+        <h1 className="font-display text-2xl font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
           Panel de administración
         </h1>
-        <p className="text-sm text-[#596069]">
+        <p className="text-sm text-[#525B6B] dark:text-[#94A0B5]">
           Inicia sesión con una cuenta de administrador para gestionar el marketplace.
         </p>
         <button
           type="button"
           onClick={() => navigate('/login')}
-          className="rounded-md bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
+          className="rounded-lg bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:text-[#0B0E14] dark:hover:bg-[#60A5FA] cursor-pointer"
         >
           Iniciar sesión
         </button>
@@ -180,22 +186,22 @@ export function AdminPage({ navigate }: AdminPageProps) {
   if (!isAdmin) {
     return (
       <div className="mx-auto max-w-lg px-6 py-20">
-        <div className="rounded-lg border border-[#E4E5E7] bg-white p-8 space-y-5">
-          <ShieldCheck className="h-9 w-9 text-[#1D4ED8] stroke-[1.5]" />
+        <div className="rounded-2xl border border-[#E2E5EC] bg-white p-8 space-y-5 dark:border-[#1E2636] dark:bg-[#121722]">
+          <ShieldCheck className="h-9 w-9 text-[#2563EB] dark:text-[#60A5FA] stroke-[1.5]" />
           <div className="space-y-2">
-            <h1 className="font-display text-2xl font-semibold text-[#111315]">
+            <h1 className="font-display text-2xl font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
               {config?.hasAdmin
                 ? 'Acceso restringido'
                 : 'Configuración inicial de administrador'}
             </h1>
-            <p className="text-sm leading-relaxed text-[#596069]">
+            <p className="text-sm leading-relaxed text-[#525B6B] dark:text-[#94A0B5]">
               {config?.hasAdmin
                 ? 'Tu cuenta actual tiene rol USER y no puede crear apps ni confirmar pagos manuales. Un administrador existente debe promover tu cuenta mediante SQL.'
                 : 'Aún no existe ningún administrador en la base de datos. Puedes activar tu cuenta actual como administrador inicial; esta opción se bloquea permanentemente tras completarse.'}
             </p>
           </div>
           {banner && (
-            <div className="rounded-md border border-[#F5C2C7] bg-[#FDF2F2] p-3 text-xs text-[#991B1B]">
+            <div className="rounded-lg border border-[#F5C2C7] bg-[#FDF2F2] p-3 text-xs text-[#991B1B] dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
               {banner.text}
             </div>
           )}
@@ -213,7 +219,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                   });
                 }
               }}
-              className="rounded-md bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+              className="rounded-lg bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:text-[#0B0E14] dark:hover:bg-[#60A5FA] cursor-pointer"
             >
               Activar mi cuenta ({user.email}) como ADMIN
             </button>
@@ -221,7 +227,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
             <button
               type="button"
               onClick={() => navigate('/')}
-              className="rounded-md border border-[#D4D7DC] px-4 py-2 text-xs font-medium text-[#111315] cursor-pointer"
+              className="rounded-lg border border-[#D8DCE6] bg-white px-4 py-2 text-xs font-medium text-[#0F141C] dark:border-[#242E42] dark:bg-[#1A2232] dark:text-[#F3F5F9] cursor-pointer"
             >
               Volver al catálogo
             </button>
@@ -365,11 +371,13 @@ export function AdminPage({ navigate }: AdminPageProps) {
     }
   };
 
-  const renderCoverPicker = (value: string, onChange: (url: string) => void) => (
+  const renderCoverPicker = (value: string, onChange: (url: string) => void, appType: AppType) => (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-medium text-[#111315]">Portada de la aplicación</p>
-        <label className="inline-flex items-center gap-2 rounded-md border border-[#D4D7DC] bg-white px-3 py-1.5 text-xs font-medium text-[#111315] hover:bg-[#F0F1F2] cursor-pointer whitespace-nowrap">
+        <p className="text-xs font-medium text-[#0F141C] dark:text-[#DCE3F0]">
+          Portada de la aplicación
+        </p>
+        <label className="inline-flex items-center gap-2 rounded-lg border border-[#D8DCE6] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0F141C] hover:bg-[#ECEFF4] dark:border-[#242E42] dark:bg-[#1A2232] dark:text-[#F3F5F9] dark:hover:bg-[#222B3D] cursor-pointer whitespace-nowrap transition-colors">
           <Upload className="h-3.5 w-3.5" />
           <span>{uploadingCover ? 'Subiendo...' : 'Subir foto propia'}</span>
           <input
@@ -383,15 +391,11 @@ export function AdminPage({ navigate }: AdminPageProps) {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-4 items-start">
-        <div className="w-40 shrink-0 overflow-hidden rounded-md border border-[#D4D7DC] bg-[#ECEEF1]">
-          <img
-            src={value}
-            alt="Vista previa de portada"
-            className="aspect-[4/3] w-full object-cover"
-          />
+        <div className="w-44 aspect-[4/3] shrink-0 overflow-hidden rounded-xl border border-[#D8DCE6] bg-[#E8EBF2] dark:border-[#242E42] dark:bg-[#182030]">
+          <CoverMedia src={value} alt="Vista previa" type={appType} />
         </div>
         <div className="flex-1 w-full">
-          <p className="mb-2 text-[11px] text-[#596069]">
+          <p className="mb-2 text-[11px] text-[#525B6B] dark:text-[#94A0B5]">
             O elige una de las portadas sugeridas (JPG, PNG, WebP o GIF, máx. 5 MB):
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -400,10 +404,10 @@ export function AdminPage({ navigate }: AdminPageProps) {
                 key={preset.src}
                 type="button"
                 onClick={() => onChange(preset.src)}
-                className={`overflow-hidden rounded-md border text-left cursor-pointer ${
+                className={`overflow-hidden rounded-lg border text-left cursor-pointer transition-all ${
                   value === preset.src
-                    ? 'border-[#1D4ED8] ring-2 ring-[#1D4ED8]/20'
-                    : 'border-[#E4E5E7]'
+                    ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25 dark:border-[#60A5FA] dark:ring-[#3B82F6]/30'
+                    : 'border-[#E2E5EC] hover:border-[#C7D0E0] dark:border-[#242E42] dark:hover:border-[#364461]'
                 }`}
               >
                 <img
@@ -411,7 +415,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                   alt={preset.label}
                   className="aspect-[4/3] w-full object-cover"
                 />
-                <span className="block px-2 py-1 text-[11px] text-[#596069] truncate">
+                <span className="block px-2 py-1 text-[11px] text-[#525B6B] dark:text-[#94A0B5] truncate">
                   {preset.label}
                 </span>
               </button>
@@ -461,25 +465,28 @@ export function AdminPage({ navigate }: AdminPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10 pb-20">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8">
+    <div className="mx-auto max-w-6xl px-6 py-12 pb-24">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-5 pb-8">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-[#111315]">
+          <p className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA]">
+            Consola de gestión
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-[#0F141C] dark:text-[#F3F5F9]">
             Administración
           </h1>
-          <p className="mt-1 text-sm text-[#596069]">
+          <p className="mt-1 text-sm text-[#525B6B] dark:text-[#94A0B5]">
             Gestiona pagos manuales, aplicaciones, versiones SHA-256 y licencias emitidas.
           </p>
         </div>
 
-        <div className="inline-flex items-center gap-1 rounded-lg bg-[#EAECEF] p-1">
+        <div className="inline-flex items-center gap-1 rounded-xl bg-[#E8EBF2] p-1 dark:bg-[#141A26]">
           <button
             type="button"
             onClick={() => setSection('inbox')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer transition-all ${
               section === 'inbox'
-                ? 'bg-white text-[#111315] shadow-sm'
-                : 'text-[#596069] hover:text-[#111315]'
+                ? 'bg-white text-[#0F141C] shadow-sm dark:bg-[#222B3D] dark:text-[#F3F5F9]'
+                : 'text-[#525B6B] hover:text-[#0F141C] dark:text-[#94A0B5] dark:hover:text-[#F3F5F9]'
             }`}
           >
             Inbox ({inbox.length})
@@ -487,10 +494,10 @@ export function AdminPage({ navigate }: AdminPageProps) {
           <button
             type="button"
             onClick={() => setSection('apps')}
-            className={`rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
+            className={`rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer transition-all ${
               section === 'apps' || section === 'edit'
-                ? 'bg-white text-[#111315] shadow-sm'
-                : 'text-[#596069] hover:text-[#111315]'
+                ? 'bg-white text-[#0F141C] shadow-sm dark:bg-[#222B3D] dark:text-[#F3F5F9]'
+                : 'text-[#525B6B] hover:text-[#0F141C] dark:text-[#94A0B5] dark:hover:text-[#F3F5F9]'
             }`}
           >
             Apps ({apps.length})
@@ -498,10 +505,10 @@ export function AdminPage({ navigate }: AdminPageProps) {
           <button
             type="button"
             onClick={() => setSection('new')}
-            className={`inline-flex items-center gap-1 rounded-md px-3.5 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1 rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer transition-all ${
               section === 'new'
-                ? 'bg-white text-[#111315] shadow-sm'
-                : 'text-[#596069] hover:text-[#111315]'
+                ? 'bg-white text-[#0F141C] shadow-sm dark:bg-[#222B3D] dark:text-[#F3F5F9]'
+                : 'text-[#525B6B] hover:text-[#0F141C] dark:text-[#94A0B5] dark:hover:text-[#F3F5F9]'
             }`}
           >
             <Plus className="h-3.5 w-3.5" />
@@ -512,28 +519,28 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
       {/* KPI row */}
       {stats && (
-        <div className="mb-8 grid grid-cols-2 lg:grid-cols-4 border border-[#E4E5E7] rounded-lg bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#ECEEF1]">
-          <div className="p-5">
-            <p className="text-xs text-[#596069]">Usuarios</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#111315]">
+        <div className="mb-8 grid grid-cols-2 lg:grid-cols-4 border border-[#E2E5EC] rounded-2xl bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#E8EBF2] dark:border-[#1E2636] dark:bg-[#121722] dark:divide-[#1E2636]">
+          <div className="p-6">
+            <p className="text-xs text-[#525B6B] dark:text-[#94A0B5]">Usuarios</p>
+            <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
               {stats.totalUsers}
             </p>
           </div>
-          <div className="p-5">
-            <p className="text-xs text-[#596069]">Solicitudes</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#111315]">
+          <div className="p-6">
+            <p className="text-xs text-[#525B6B] dark:text-[#94A0B5]">Solicitudes</p>
+            <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
               {stats.totalRequests}
             </p>
           </div>
-          <div className="p-5">
-            <p className="text-xs text-[#596069]">Pagadas</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#15803D]">
+          <div className="p-6">
+            <p className="text-xs text-[#525B6B] dark:text-[#94A0B5]">Pagadas</p>
+            <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#15803D] dark:text-emerald-400">
               {stats.paidRequests}
             </p>
           </div>
-          <div className="p-5">
-            <p className="text-xs text-[#596069]">En revisión</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-[#B45309]">
+          <div className="p-6">
+            <p className="text-xs text-[#525B6B] dark:text-[#94A0B5]">En revisión</p>
+            <p className="mt-1.5 font-mono text-3xl font-semibold tabular-nums text-[#B45309] dark:text-amber-400">
               {stats.reviewRequests}
             </p>
           </div>
@@ -542,10 +549,10 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
       {banner && (
         <div
-          className={`mb-6 rounded-md border px-4 py-3 text-sm ${
+          className={`mb-6 rounded-xl border px-4 py-3 text-sm ${
             banner.kind === 'ok'
-              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
-              : 'border-[#F5C2C7] bg-[#FDF2F2] text-[#991B1B]'
+              ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534] dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300'
+              : 'border-[#F5C2C7] bg-[#FDF2F2] text-[#991B1B] dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300'
           }`}
         >
           {banner.text}
@@ -553,42 +560,42 @@ export function AdminPage({ navigate }: AdminPageProps) {
       )}
 
       {section === 'inbox' && (
-        <div className="rounded-lg border border-[#E4E5E7] bg-white overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#ECEEF1] px-6 py-4">
-            <h2 className="font-display text-lg font-semibold text-[#111315]">
+        <div className="rounded-2xl border border-[#E2E5EC] bg-white overflow-hidden dark:border-[#1E2636] dark:bg-[#121722]">
+          <div className="flex items-center justify-between border-b border-[#E8EBF2] px-6 py-4 dark:border-[#1E2636]">
+            <h2 className="font-display text-lg font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
               Pagos manuales en revisión
             </h2>
             <button
               type="button"
               onClick={loadAll}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#596069] hover:text-[#111315] cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#525B6B] hover:text-[#0F141C] dark:text-[#94A0B5] dark:hover:text-[#F3F5F9] cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Actualizar</span>
             </button>
           </div>
           {inbox.length === 0 ? (
-            <div className="px-6 py-14 text-center text-sm text-[#596069]">
+            <div className="px-6 py-16 text-center text-sm text-[#525B6B] dark:text-[#94A0B5]">
               No hay pagos manuales pendientes de revisión en este momento.
             </div>
           ) : (
-            <div className="divide-y divide-[#ECEEF1]">
+            <div className="divide-y divide-[#E8EBF2] dark:divide-[#1E2636]">
               {inbox.map((item) => (
                 <div
                   key={item.id}
-                  className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6"
+                  className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-6 hover:bg-[#F8F9FC] dark:hover:bg-[#161C29] transition-colors"
                 >
                   <div className="space-y-1">
-                    <p className="font-display text-base font-semibold text-[#111315]">
+                    <p className="font-display text-base font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
                       {item.app.name}
                     </p>
-                    <p className="text-xs text-[#596069]">
+                    <p className="text-xs text-[#525B6B] dark:text-[#94A0B5]">
                       {item.userEmail} ·{' '}
                       <span className="font-mono tabular-nums">
                         {formatMoney(item.paymentAmount, item.paymentCurrency ?? 'USD')}
                       </span>
                     </p>
-                    <p className="font-mono text-xs text-[#7A818B]">
+                    <p className="font-mono text-xs text-[#737E92] dark:text-[#6E7A90]">
                       ID: {item.id}
                     </p>
                   </div>
@@ -598,7 +605,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                       <button
                         type="button"
                         onClick={() => handleViewProof(item)}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-xs font-medium text-[#111315] hover:bg-[#F0F1F2] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#D8DCE6] bg-white px-3 py-2 text-xs font-medium text-[#0F141C] hover:bg-[#ECEFF4] dark:border-[#242E42] dark:bg-[#1A2232] dark:text-[#F3F5F9] dark:hover:bg-[#222B3D] cursor-pointer"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>Ver comprobante</span>
@@ -614,19 +621,19 @@ export function AdminPage({ navigate }: AdminPageProps) {
                         }))
                       }
                       placeholder="Motivo si rechaza"
-                      className="w-40 rounded-md border border-[#D4D7DC] px-2.5 py-2 text-xs"
+                      className="w-40 rounded-lg border border-[#D8DCE6] bg-white px-2.5 py-2 text-xs text-[#0F141C] placeholder:text-[#737E92] dark:border-[#242E42] dark:bg-[#0D1119] dark:text-[#F3F5F9] dark:placeholder:text-[#6E7A90]"
                     />
                     <button
                       type="button"
                       onClick={() => handleRejectPayment(item)}
-                      className="rounded-md border border-[#F5C2C7] bg-white px-3 py-2 text-xs font-medium text-[#B91C1C] hover:bg-[#FDF2F2] cursor-pointer"
+                      className="rounded-lg border border-[#F5C2C7] bg-white px-3 py-2 text-xs font-medium text-[#B91C1C] hover:bg-[#FDF2F2] dark:border-rose-500/40 dark:bg-transparent dark:text-rose-400 dark:hover:bg-rose-500/10 cursor-pointer"
                     >
                       Rechazar
                     </button>
                     <button
                       type="button"
                       onClick={() => handleConfirmPayment(item)}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#15803D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#166534] cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#15803D] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#166534] dark:bg-emerald-500 dark:text-[#06120C] dark:hover:bg-emerald-400 cursor-pointer"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       <span>Confirmar pago</span>
@@ -640,44 +647,60 @@ export function AdminPage({ navigate }: AdminPageProps) {
       )}
 
       {section === 'apps' && (
-        <div className="rounded-lg border border-[#E4E5E7] bg-white overflow-x-auto">
+        <div className="rounded-2xl border border-[#E2E5EC] bg-white overflow-x-auto dark:border-[#1E2636] dark:bg-[#121722]">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-[#E4E5E7] bg-[#F7F7F5] text-xs font-medium text-[#596069]">
+            <thead className="border-b border-[#E2E5EC] bg-[#F4F5F8] text-xs font-medium text-[#525B6B] dark:border-[#1E2636] dark:bg-[#0D1119] dark:text-[#94A0B5]">
               <tr>
-                <th className="px-6 py-3">Aplicación</th>
-                <th className="px-6 py-3">Tipo</th>
-                <th className="px-6 py-3 text-right">Precio</th>
-                <th className="px-6 py-3">Estado</th>
-                <th className="px-6 py-3 text-right">Acciones</th>
+                <th className="px-6 py-3.5">Aplicación</th>
+                <th className="px-6 py-3.5">Tipo</th>
+                <th className="px-6 py-3.5 text-right">Precio</th>
+                <th className="px-6 py-3.5">Estado</th>
+                <th className="px-6 py-3.5 text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#ECEEF1]">
+            <tbody className="divide-y divide-[#E8EBF2] dark:divide-[#1E2636]">
               {apps.map((a) => (
-                <tr key={a.id} className="hover:bg-[#FAFAFA]">
+                <tr
+                  key={a.id}
+                  className="hover:bg-[#F8F9FC] dark:hover:bg-[#161C29] transition-colors"
+                >
                   <td className="px-6 py-4">
-                    <p className="font-medium text-[#111315]">{a.name}</p>
-                    <p className="text-xs text-[#7A818B] font-mono">
-                      {a.versions?.length ?? 0} versiones
-                    </p>
+                    <div className="flex items-center gap-3.5">
+                      <div className="h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-[#E2E5EC] bg-[#E8EBF2] dark:border-[#242E42] dark:bg-[#182030]">
+                        <CoverMedia src={a.coverImage} alt={a.name} type={a.type} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-medium text-[#0F141C] dark:text-[#F3F5F9] truncate">
+                          {a.name}
+                        </p>
+                        <p className="text-xs text-[#737E92] dark:text-[#6E7A90] font-mono tabular-nums">
+                          {a.versions?.length ?? 0} versiones
+                        </p>
+                      </div>
+                    </div>
                   </td>
-                  <td className="px-6 py-4 text-xs text-[#596069]">
+                  <td className="px-6 py-4 text-xs text-[#525B6B] dark:text-[#94A0B5]">
                     {a.type === 'DOWNLOAD' ? 'Descargable' : 'Web'}
                   </td>
-                  <td className="px-6 py-4 text-right font-mono text-xs tabular-nums text-[#111315]">
+                  <td className="px-6 py-4 text-right font-mono text-xs tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
                     {formatMoney(a.price, a.currency)}
                   </td>
                   <td className="px-6 py-4 text-xs">
                     {a.published ? (
-                      <span className="font-medium text-[#15803D]">Publicada</span>
+                      <span className="font-medium text-[#15803D] dark:text-emerald-400">
+                        Publicada
+                      </span>
                     ) : (
-                      <span className="font-medium text-[#596069]">Borrador</span>
+                      <span className="font-medium text-[#525B6B] dark:text-[#94A0B5]">
+                        Borrador
+                      </span>
                     )}
                   </td>
                   <td className="px-6 py-4 text-right whitespace-nowrap space-x-3">
                     <button
                       type="button"
                       onClick={() => openEditApp(a.id)}
-                      className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline cursor-pointer"
                     >
                       Editar
                     </button>
@@ -687,18 +710,19 @@ export function AdminPage({ navigate }: AdminPageProps) {
                         await api.publishApp(a.id, !a.published);
                         await loadAll();
                       }}
-                      className="text-xs font-medium text-[#111315] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#0F141C] dark:text-[#DCE3F0] hover:underline cursor-pointer"
                     >
                       {a.published ? 'Despublicar' : 'Publicar'}
                     </button>
                     <button
                       type="button"
+                      aria-label={`Eliminar ${a.name}`}
                       onClick={async () => {
                         await api.deleteApp(a.id);
                         setBanner({ kind: 'ok', text: `"${a.name}" eliminada.` });
                         await loadAll();
                       }}
-                      className="inline-flex items-center text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                      className="inline-flex items-center text-xs font-medium text-[#B91C1C] dark:text-rose-400 hover:underline cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -713,99 +737,87 @@ export function AdminPage({ navigate }: AdminPageProps) {
       {section === 'new' && (
         <form
           onSubmit={handleCreateApp}
-          className="max-w-2xl rounded-lg border border-[#E4E5E7] bg-white p-6 space-y-5"
+          className="max-w-2xl rounded-2xl border border-[#E2E5EC] bg-white p-7 space-y-5 dark:border-[#1E2636] dark:bg-[#121722]"
         >
-          <h2 className="font-display text-xl font-semibold text-[#111315]">
+          <h2 className="font-display text-xl font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
             Nueva aplicación
           </h2>
 
           <div>
-            <label className="block text-xs font-medium text-[#111315] mb-1">
-              Nombre
-            </label>
+            <label className={labelClass}>Nombre</label>
             <input
               type="text"
               required
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#111315] mb-1">
-              Descripción
-            </label>
+            <label className={labelClass}>Descripción</label>
             <textarea
               required
               rows={4}
               value={newDesc}
               onChange={(e) => setNewDesc(e.target.value)}
-              className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-[#111315] mb-1">
-                Tipo
-              </label>
+              <label className={labelClass}>Tipo</label>
               <select
                 value={newType}
                 onChange={(e) => setNewType(e.target.value as AppType)}
-                className="w-full rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-sm"
+                className={inputClass}
               >
                 <option value="DOWNLOAD">Descargable</option>
                 <option value="WEB">Aplicación web</option>
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#111315] mb-1">
-                Precio
-              </label>
+              <label className={labelClass}>Precio</label>
               <input
                 type="number"
                 min="0"
                 step="0.01"
                 value={newPrice}
                 onChange={(e) => setNewPrice(e.target.value)}
-                className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                className={`${inputClass} font-mono`}
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#111315] mb-1">
-                Moneda
-              </label>
+              <label className={labelClass}>Moneda</label>
               <input
                 type="text"
                 value={newCurrency}
                 onChange={(e) => setNewCurrency(e.target.value.toUpperCase())}
-                className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                className={`${inputClass} font-mono`}
               />
             </div>
           </div>
 
           {newType === 'DOWNLOAD' && Number(newPrice) > 0 && (
             <div className="max-w-xs">
-              <label className="block text-xs font-medium text-[#111315] mb-1">
-                Máximo de activaciones por licencia
-              </label>
+              <label className={labelClass}>Máximo de activaciones por licencia</label>
               <input
                 type="number"
                 min="1"
                 max="500"
                 value={newMaxAct}
                 onChange={(e) => setNewMaxAct(e.target.value)}
-                className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                className={`${inputClass} font-mono`}
               />
             </div>
           )}
 
-          {renderCoverPicker(newCover, setNewCover)}
+          {renderCoverPicker(newCover, setNewCover, newType)}
 
           <button
             type="submit"
-            className="rounded-md bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] cursor-pointer"
+            className="rounded-lg bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:text-[#0B0E14] dark:hover:bg-[#60A5FA] cursor-pointer"
           >
             Crear aplicación
           </button>
@@ -816,10 +828,10 @@ export function AdminPage({ navigate }: AdminPageProps) {
         <div className="space-y-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h2 className="font-display text-2xl font-semibold text-[#111315]">
+              <h2 className="font-display text-2xl font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
                 {selectedApp.name}
               </h2>
-              <p className="text-xs text-[#596069]">
+              <p className="text-xs text-[#525B6B] dark:text-[#94A0B5]">
                 {selectedApp.type === 'DOWNLOAD' ? 'Descargable' : 'Aplicación web'} ·{' '}
                 {formatMoney(selectedApp.price, selectedApp.currency)} ·{' '}
                 {selectedApp.published ? 'Publicada' : 'Borrador'}
@@ -832,7 +844,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                 await loadAll();
                 await openEditApp(selectedApp.id);
               }}
-              className="rounded-md bg-[#111315] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
+              className="rounded-lg bg-[#0F141C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#232B3A] dark:bg-[#F3F5F9] dark:text-[#0B0E14] dark:hover:bg-white cursor-pointer"
             >
               {selectedApp.published ? 'Pasar a borrador' : 'Publicar app'}
             </button>
@@ -840,99 +852,87 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
           <form
             onSubmit={handleUpdateApp}
-            className="rounded-lg border border-[#E4E5E7] bg-white p-6 space-y-5"
+            className="rounded-2xl border border-[#E2E5EC] bg-white p-7 space-y-5 dark:border-[#1E2636] dark:bg-[#121722]"
           >
-            <h3 className="font-display text-lg font-semibold text-[#111315]">
+            <h3 className="font-display text-lg font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
               Datos de la aplicación
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="block text-xs font-medium text-[#111315] mb-1">
-                  Nombre
-                </label>
+                <label className={labelClass}>Nombre</label>
                 <input
                   type="text"
                   required
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
-                  className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+                  className={inputClass}
                 />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-medium text-[#111315] mb-1">
-                  Descripción
-                </label>
+                <label className={labelClass}>Descripción</label>
                 <textarea
                   required
                   rows={4}
                   value={editDesc}
                   onChange={(e) => setEditDesc(e.target.value)}
-                  className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+                  className={inputClass}
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:col-span-2">
                 <div>
-                  <label className="block text-xs font-medium text-[#111315] mb-1">
-                    Tipo
-                  </label>
+                  <label className={labelClass}>Tipo</label>
                   <select
                     value={editType}
                     onChange={(e) => setEditType(e.target.value as AppType)}
-                    className="w-full rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-sm"
+                    className={inputClass}
                   >
                     <option value="DOWNLOAD">Descargable</option>
                     <option value="WEB">Aplicación web</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#111315] mb-1">
-                    Precio
-                  </label>
+                  <label className={labelClass}>Precio</label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={editPrice}
                     onChange={(e) => setEditPrice(e.target.value)}
-                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                    className={`${inputClass} font-mono`}
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-[#111315] mb-1">
-                    Moneda
-                  </label>
+                  <label className={labelClass}>Moneda</label>
                   <input
                     type="text"
                     value={editCurrency}
                     onChange={(e) => setEditCurrency(e.target.value.toUpperCase())}
-                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                    className={`${inputClass} font-mono`}
                   />
                 </div>
               </div>
               {editType === 'DOWNLOAD' && Number(editPrice) > 0 && (
                 <div className="max-w-xs">
-                  <label className="block text-xs font-medium text-[#111315] mb-1">
-                    Máximo de activaciones por licencia
-                  </label>
+                  <label className={labelClass}>Máximo de activaciones por licencia</label>
                   <input
                     type="number"
                     min="1"
                     max="500"
                     value={editMaxAct}
                     onChange={(e) => setEditMaxAct(e.target.value)}
-                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                    className={`${inputClass} font-mono`}
                   />
                 </div>
               )}
             </div>
 
-            {renderCoverPicker(editCover, setEditCover)}
+            {renderCoverPicker(editCover, setEditCover, editType)}
 
             <div className="pt-1">
               <button
                 type="submit"
                 disabled={savingEdit || uploadingCover}
-                className="rounded-md bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+                className="rounded-lg bg-[#2563EB] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:text-[#0B0E14] dark:hover:bg-[#60A5FA] disabled:opacity-50 cursor-pointer"
               >
                 {savingEdit ? 'Guardando...' : 'Guardar cambios'}
               </button>
@@ -941,115 +941,108 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
           <form
             onSubmit={handleUploadVersion}
-            className="rounded-lg border border-[#E4E5E7] bg-white p-6 space-y-4"
+            className="rounded-2xl border border-[#E2E5EC] bg-white p-7 space-y-4 dark:border-[#1E2636] dark:bg-[#121722]"
           >
-            <h3 className="font-display text-lg font-semibold text-[#111315]">
+            <h3 className="font-display text-lg font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
               Subir nueva versión
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-[#111315] mb-1">
-                  Versión
-                </label>
+                <label className={labelClass}>Versión</label>
                 <input
                   type="text"
                   required
                   placeholder="Ej: 1.0.0"
                   value={verLabel}
                   onChange={(e) => setVerLabel(e.target.value)}
-                  className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                  className={`${inputClass} font-mono`}
                 />
               </div>
               {selectedApp.type === 'DOWNLOAD' ? (
                 <div>
-                  <label className="block text-xs font-medium text-[#111315] mb-1">
-                    SHA-256 esperado (opcional)
-                  </label>
+                  <label className={labelClass}>SHA-256 esperado (opcional)</label>
                   <input
                     type="text"
                     placeholder="64 caracteres hex"
                     value={verChecksum}
                     onChange={(e) => setVerChecksum(e.target.value)}
-                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-xs"
+                    className={`${inputClass} font-mono text-xs`}
                   />
                 </div>
               ) : (
                 <div>
-                  <label className="block text-xs font-medium text-[#111315] mb-1">
-                    URL externa (https://)
-                  </label>
+                  <label className={labelClass}>URL externa (https://)</label>
                   <input
                     type="url"
                     required
                     placeholder="https://app.tudominio.com"
                     value={verExternalUrl}
                     onChange={(e) => setVerExternalUrl(e.target.value)}
-                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+                    className={inputClass}
                   />
                 </div>
               )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-[#111315] mb-1">
-                Notas de versión (changelog)
-              </label>
+              <label className={labelClass}>Notas de versión (changelog)</label>
               <textarea
                 rows={2}
                 value={verChangelog}
                 onChange={(e) => setVerChangelog(e.target.value)}
-                className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+                className={inputClass}
               />
             </div>
             {selectedApp.type === 'DOWNLOAD' && (
               <div>
-                <label className="block text-xs font-medium text-[#111315] mb-1">
-                  Archivo binario (máx. 500 MB)
-                </label>
+                <label className={labelClass}>Archivo binario (máx. 500 MB)</label>
                 <input
                   type="file"
                   required
                   onChange={(e) => setVerFile(e.target.files?.[0] ?? null)}
-                  className="block w-full text-xs text-[#596069]"
+                  className="block w-full text-xs text-[#525B6B] dark:text-[#94A0B5] file:mr-3 file:rounded-lg file:border file:border-[#D8DCE6] file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[#0F141C] hover:file:bg-[#ECEFF4] dark:file:border-[#242E42] dark:file:bg-[#1A2232] dark:file:text-[#F3F5F9]"
                 />
               </div>
             )}
             <button
               type="submit"
               disabled={uploading}
-              className="rounded-md bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+              className="rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:text-[#0B0E14] dark:hover:bg-[#60A5FA] disabled:opacity-50 cursor-pointer"
             >
               {uploading ? 'Subiendo y calculando SHA-256...' : 'Subir versión'}
             </button>
           </form>
 
           {/* Versions list */}
-          <div className="rounded-lg border border-[#E4E5E7] bg-white overflow-x-auto">
-            <div className="border-b border-[#ECEEF1] px-6 py-4">
-              <h3 className="font-display text-lg font-semibold text-[#111315]">
+          <div className="rounded-2xl border border-[#E2E5EC] bg-white overflow-x-auto dark:border-[#1E2636] dark:bg-[#121722]">
+            <div className="border-b border-[#E8EBF2] px-6 py-4 dark:border-[#1E2636]">
+              <h3 className="font-display text-lg font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
                 Historial de versiones
               </h3>
             </div>
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E4E5E7] bg-[#F7F7F5] text-xs font-medium text-[#596069]">
+              <thead className="border-b border-[#E2E5EC] bg-[#F4F5F8] text-xs font-medium text-[#525B6B] dark:border-[#1E2636] dark:bg-[#0D1119] dark:text-[#94A0B5]">
                 <tr>
-                  <th className="px-6 py-3">Versión</th>
-                  <th className="px-6 py-3">Archivo / Tamaño</th>
-                  <th className="px-6 py-3">Integridad</th>
-                  <th className="px-6 py-3 text-right">Acción</th>
+                  <th className="px-6 py-3.5">Versión</th>
+                  <th className="px-6 py-3.5">Archivo / Tamaño</th>
+                  <th className="px-6 py-3.5">Integridad</th>
+                  <th className="px-6 py-3.5 text-right">Acción</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#ECEEF1]">
+              <tbody className="divide-y divide-[#E8EBF2] dark:divide-[#1E2636]">
                 {(selectedApp.versions ?? []).map((v) => (
-                  <tr key={v.id}>
-                    <td className="px-6 py-4 font-mono text-xs text-[#111315]">
+                  <tr
+                    key={v.id}
+                    className="hover:bg-[#F8F9FC] dark:hover:bg-[#161C29] transition-colors"
+                  >
+                    <td className="px-6 py-4 font-mono text-xs text-[#0F141C] dark:text-[#F3F5F9]">
                       v{v.version}
                       {v.isLatest && (
-                        <span className="ml-2 font-sans text-[#1D4ED8] font-medium">
+                        <span className="ml-2 font-sans text-[#2563EB] dark:text-[#60A5FA] font-medium">
                           Actual
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-xs text-[#596069]">
+                    <td className="px-6 py-4 text-xs text-[#525B6B] dark:text-[#94A0B5]">
                       {selectedApp.type === 'DOWNLOAD'
                         ? `${v.fileName ?? '—'} (${formatBytes(v.fileSize)})`
                         : 'URL externa configurada'}
@@ -1058,7 +1051,9 @@ export function AdminPage({ navigate }: AdminPageProps) {
                       {selectedApp.type === 'DOWNLOAD' ? (
                         <ChecksumStatusText verified={Boolean(v.checksumVerifiedAt)} />
                       ) : (
-                        <span className="text-xs text-[#596069]">No aplica</span>
+                        <span className="text-xs text-[#525B6B] dark:text-[#94A0B5]">
+                          No aplica
+                        </span>
                       )}
                     </td>
                     <td className="px-6 py-4 text-right">
@@ -1075,7 +1070,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                             });
                             await openEditApp(selectedApp.id);
                           }}
-                          className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
+                          className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline cursor-pointer"
                         >
                           Re-verificar
                         </button>
@@ -1089,44 +1084,51 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
           {/* Licenses list */}
           {selectedApp.type === 'DOWNLOAD' && (
-            <div className="rounded-lg border border-[#E4E5E7] bg-white overflow-x-auto">
-              <div className="border-b border-[#ECEEF1] px-6 py-4">
-                <h3 className="font-display text-lg font-semibold text-[#111315]">
+            <div className="rounded-2xl border border-[#E2E5EC] bg-white overflow-x-auto dark:border-[#1E2636] dark:bg-[#121722]">
+              <div className="border-b border-[#E8EBF2] px-6 py-4 dark:border-[#1E2636]">
+                <h3 className="font-display text-lg font-semibold text-[#0F141C] dark:text-[#F3F5F9]">
                   Licencias emitidas ({appLicenses.length})
                 </h3>
               </div>
               {appLicenses.length === 0 ? (
-                <div className="px-6 py-10 text-sm text-[#596069]">
+                <div className="px-6 py-10 text-sm text-[#525B6B] dark:text-[#94A0B5]">
                   Aún no se han emitido licencias para esta aplicación.
                 </div>
               ) : (
                 <table className="w-full text-left text-sm">
-                  <thead className="border-b border-[#E4E5E7] bg-[#F7F7F5] text-xs font-medium text-[#596069]">
+                  <thead className="border-b border-[#E2E5EC] bg-[#F4F5F8] text-xs font-medium text-[#525B6B] dark:border-[#1E2636] dark:bg-[#0D1119] dark:text-[#94A0B5]">
                     <tr>
-                      <th className="px-6 py-3">Usuario</th>
-                      <th className="px-6 py-3">Clave</th>
-                      <th className="px-6 py-3 text-right">Activaciones</th>
-                      <th className="px-6 py-3">Estado</th>
-                      <th className="px-6 py-3 text-right">Acción</th>
+                      <th className="px-6 py-3.5">Usuario</th>
+                      <th className="px-6 py-3.5">Clave</th>
+                      <th className="px-6 py-3.5 text-right">Activaciones</th>
+                      <th className="px-6 py-3.5">Estado</th>
+                      <th className="px-6 py-3.5 text-right">Acción</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#ECEEF1]">
+                  <tbody className="divide-y divide-[#E8EBF2] dark:divide-[#1E2636]">
                     {appLicenses.map((lic) => (
-                      <tr key={lic.id}>
-                        <td className="px-6 py-4 text-xs text-[#111315]">
+                      <tr
+                        key={lic.id}
+                        className="hover:bg-[#F8F9FC] dark:hover:bg-[#161C29] transition-colors"
+                      >
+                        <td className="px-6 py-4 text-xs text-[#0F141C] dark:text-[#DCE3F0]">
                           {lic.userEmail}
                         </td>
-                        <td className="px-6 py-4 font-mono text-xs text-[#111315]">
+                        <td className="px-6 py-4 font-mono text-xs text-[#0F141C] dark:text-[#F3F5F9]">
                           {lic.key}
                         </td>
-                        <td className="px-6 py-4 text-right font-mono text-xs tabular-nums">
+                        <td className="px-6 py-4 text-right font-mono text-xs tabular-nums text-[#3D4655] dark:text-[#B4BED0]">
                           {lic.activationCount} / {lic.maxActivations}
                         </td>
                         <td className="px-6 py-4 text-xs">
                           {lic.revokedAt ? (
-                            <span className="text-[#B91C1C] font-medium">Revocada</span>
+                            <span className="text-[#B91C1C] dark:text-rose-400 font-medium">
+                              Revocada
+                            </span>
                           ) : (
-                            <span className="text-[#15803D] font-medium">Activa</span>
+                            <span className="text-[#15803D] dark:text-emerald-400 font-medium">
+                              Activa
+                            </span>
                           )}
                         </td>
                         <td className="px-6 py-4 text-right">
@@ -1137,7 +1139,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                                 await api.revokeLicense(lic.key);
                                 await openEditApp(selectedApp.id);
                               }}
-                              className="text-xs font-medium text-[#B91C1C] hover:underline cursor-pointer"
+                              className="text-xs font-medium text-[#B91C1C] dark:text-rose-400 hover:underline cursor-pointer"
                             >
                               Revocar
                             </button>
@@ -1155,19 +1157,20 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
       {/* Proof preview modal */}
       {proofPreview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-lg bg-white shadow-xl flex flex-col">
-            <div className="flex items-center justify-between border-b border-[#E4E5E7] px-5 py-3.5">
-              <p className="font-mono text-xs text-[#111315] truncate">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-6">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-hidden rounded-2xl border border-[#E2E5EC] bg-white shadow-2xl flex flex-col dark:border-[#242E42] dark:bg-[#121722]">
+            <div className="flex items-center justify-between border-b border-[#E2E5EC] px-5 py-3.5 dark:border-[#1E2636]">
+              <p className="font-mono text-xs text-[#0F141C] dark:text-[#F3F5F9] truncate">
                 {proofPreview.name}
               </p>
               <button
                 type="button"
+                aria-label="Cerrar vista previa"
                 onClick={() => {
                   URL.revokeObjectURL(proofPreview.url);
                   setProofPreview(null);
                 }}
-                className="p-1 text-[#596069] hover:text-[#111315] cursor-pointer"
+                className="p-1 text-[#525B6B] hover:text-[#0F141C] dark:text-[#94A0B5] dark:hover:text-[#F3F5F9] cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1177,13 +1180,13 @@ export function AdminPage({ navigate }: AdminPageProps) {
                 <img
                   src={proofPreview.url}
                   alt={proofPreview.name}
-                  className="mx-auto max-h-[65vh] rounded border border-[#E4E5E7]"
+                  className="mx-auto max-h-[65vh] rounded-lg border border-[#E2E5EC] dark:border-[#242E42]"
                 />
               ) : (
                 <a
                   href={proofPreview.url}
                   download={proofPreview.name}
-                  className="inline-flex items-center gap-2 rounded-md bg-[#1D4ED8] px-4 py-2.5 text-sm font-semibold text-white"
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2.5 text-sm font-semibold text-white dark:bg-[#3B82F6] dark:text-[#0B0E14]"
                 >
                   Descargar comprobante ({proofPreview.name})
                 </a>
