@@ -171,6 +171,17 @@ export const api = {
       }),
     ),
 
+  uploadCover: async (file: File) => {
+    const fd = new FormData();
+    fd.append('image', file);
+    return parseResponse<{ coverImage: string }>(
+      await authFetch('/api/apps/cover', {
+        method: 'POST',
+        body: fd,
+      }),
+    );
+  },
+
   updateApp: async (
     id: string,
     payload: Partial<{

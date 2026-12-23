@@ -25,7 +25,7 @@ import { createPayPalOrder } from '../services/paypal.ts';
 import { issueLicense } from '../services/license.ts';
 import { notifyUser } from '../services/notify.ts';
 import { env, isPayPalConfigured } from '../env.ts';
-import { deleteObject, putObject, sanitizeFileName } from '../storage.ts';
+import { deleteObject, getObjectStream, putObject, sanitizeFileName } from '../storage.ts';
 import { rateLimit } from 'express-rate-limit';
 
 export const appsRouter = Router();
@@ -34,6 +34,62 @@ const versionUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 500 * 1024 * 1024 },
 });
+
+const coverUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+function detectImageType(buffer: Buffer): { ext: string; mime: string } | null {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return { ext: 'jpg', mime: 'image/jpeg' };
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return { ext: 'png', mime: 'image/png' };
+  }
+  if (
+    buffer.length >= 6 &&
+    buffer.subarray(0, 6).toString('ascii').startsWith('GIF8')
+  ) {
+    return { ext: 'gif', mime: 'image/gif' };
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return { ext: 'webp', mime: 'image/webp' };
+  }
+  return null;
+}
+
+const COVER_MIME_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+};
+
+function isSafeCoverUrl(value: string): boolean {
+  if (value.startsWith('/')) return !value.startsWith('//');
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 const requestLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -71,7 +127,13 @@ const createAppSchema = z.object({
     .min(1, 'Mínimo 1 activación.')
     .max(500, 'Máximo 500 activaciones.')
     .default(5),
-  coverImage: z.string().trim().max(500).optional().nullable(),
+  coverImage: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(isSafeCoverUrl, 'La URL o ruta de la imagen no es válida.')
+    .optional()
+    .nullable(),
 });
 
 const updateAppSchema = createAppSchema.partial();
@@ -206,6 +268,54 @@ appsRouter.get(
     }
   },
 );
+
+appsRouter.post(
+  '/cover',
+  requireAuth,
+  requireRole('ADMIN'),
+  coverUpload.single('image'),
+  async (req: AuthRequest, res, next) => {
+    try {
+      if (!req.file) {
+        throw new HttpError(400, 'Debes seleccionar una imagen para subir.');
+      }
+      const detected = detectImageType(req.file.buffer);
+      if (!detected) {
+        throw new HttpError(
+          400,
+          'Formato de imagen no admitido. Usa JPG, PNG, WebP o GIF.',
+        );
+      }
+      const fileName = `${crypto.randomUUID()}.${detected.ext}`;
+      const key = `covers/${fileName}`;
+      await putObject(key, req.file.buffer, detected.mime);
+      res.status(201).json({ coverImage: `/api/apps/covers/${fileName}` });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+appsRouter.get('/covers/:file', async (req, res, next) => {
+  try {
+    const file = String(req.params.file);
+    if (!/^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|gif|webp)$/i.test(file)) {
+      throw new HttpError(400, 'Nombre de imagen inválido.');
+    }
+    const ext = file.split('.').pop()?.toLowerCase() ?? 'jpg';
+    const { stream } = await getObjectStream(`covers/${file}`);
+    res.setHeader('Content-Type', COVER_MIME_BY_EXT[ext] ?? 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    stream.pipe(res);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes('no encontrado')) {
+      res.status(404).json({ error: 'Imagen no encontrada.' });
+      return;
+    }
+    next(err);
+  }
+});
 
 appsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res, next) => {
   try {

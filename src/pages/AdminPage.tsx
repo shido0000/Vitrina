@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   CheckCircle2,
   Eye,
@@ -6,6 +6,7 @@ import {
   RefreshCw,
   ShieldCheck,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { ChecksumStatusText } from '../components/StatusText.tsx';
@@ -74,6 +75,17 @@ export function AdminPage({ navigate }: AdminPageProps) {
   const [newMaxAct, setNewMaxAct] = useState('5');
   const [newCover, setNewCover] = useState(COVER_PRESETS[0].src);
 
+  // Edit app form
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editType, setEditType] = useState<AppType>('DOWNLOAD');
+  const [editPrice, setEditPrice] = useState('0');
+  const [editCurrency, setEditCurrency] = useState('USD');
+  const [editMaxAct, setEditMaxAct] = useState('5');
+  const [editCover, setEditCover] = useState(COVER_PRESETS[0].src);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
+
   // Upload version form
   const [verLabel, setVerLabel] = useState('');
   const [verChangelog, setVerChangelog] = useState('');
@@ -120,6 +132,13 @@ export function AdminPage({ navigate }: AdminPageProps) {
         api.getAppLicenses(appId),
       ]);
       setSelectedApp(app);
+      setEditName(app.name);
+      setEditDesc(app.description);
+      setEditType(app.type);
+      setEditPrice(String(app.price));
+      setEditCurrency(app.currency);
+      setEditMaxAct(String(app.maxActivations));
+      setEditCover(app.coverImage ?? COVER_PRESETS[0].src);
       setAppLicenses(licenses);
       setSection('edit');
     } catch (err) {
@@ -294,6 +313,114 @@ export function AdminPage({ navigate }: AdminPageProps) {
       });
     }
   };
+
+  const handleUploadCover = async (
+    e: ChangeEvent<HTMLInputElement>,
+    onUploaded: (url: string) => void,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setBanner(null);
+    setUploadingCover(true);
+    try {
+      const { coverImage } = await api.uploadCover(file);
+      onUploaded(coverImage);
+      setBanner({ kind: 'ok', text: `Imagen "${file.name}" subida correctamente.` });
+    } catch (err) {
+      setBanner({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Error subiendo la imagen.',
+      });
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleUpdateApp = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!selectedApp) return;
+    setBanner(null);
+    setSavingEdit(true);
+    try {
+      await api.updateApp(selectedApp.id, {
+        name: editName,
+        description: editDesc,
+        type: editType,
+        price: Number(editPrice),
+        currency: editCurrency,
+        maxActivations: Number(editPrice) <= 0 ? 1 : Number(editMaxAct),
+        coverImage: editCover || null,
+      });
+      setBanner({ kind: 'ok', text: 'Cambios de la aplicación guardados.' });
+      await loadAll();
+      await openEditApp(selectedApp.id);
+    } catch (err) {
+      setBanner({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Error guardando los cambios.',
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const renderCoverPicker = (value: string, onChange: (url: string) => void) => (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs font-medium text-[#111315]">Portada de la aplicación</p>
+        <label className="inline-flex items-center gap-2 rounded-md border border-[#D4D7DC] bg-white px-3 py-1.5 text-xs font-medium text-[#111315] hover:bg-[#F0F1F2] cursor-pointer whitespace-nowrap">
+          <Upload className="h-3.5 w-3.5" />
+          <span>{uploadingCover ? 'Subiendo...' : 'Subir foto propia'}</span>
+          <input
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            className="hidden"
+            disabled={uploadingCover}
+            onChange={(e) => handleUploadCover(e, onChange)}
+          />
+        </label>
+      </div>
+
+      <div className="flex flex-col sm:flex-row gap-4 items-start">
+        <div className="w-40 shrink-0 overflow-hidden rounded-md border border-[#D4D7DC] bg-[#ECEEF1]">
+          <img
+            src={value}
+            alt="Vista previa de portada"
+            className="aspect-[4/3] w-full object-cover"
+          />
+        </div>
+        <div className="flex-1 w-full">
+          <p className="mb-2 text-[11px] text-[#596069]">
+            O elige una de las portadas sugeridas (JPG, PNG, WebP o GIF, máx. 5 MB):
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            {COVER_PRESETS.map((preset) => (
+              <button
+                key={preset.src}
+                type="button"
+                onClick={() => onChange(preset.src)}
+                className={`overflow-hidden rounded-md border text-left cursor-pointer ${
+                  value === preset.src
+                    ? 'border-[#1D4ED8] ring-2 ring-[#1D4ED8]/20'
+                    : 'border-[#E4E5E7]'
+                }`}
+              >
+                <img
+                  src={preset.src}
+                  alt={preset.label}
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                <span className="block px-2 py-1 text-[11px] text-[#596069] truncate">
+                  {preset.label}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   const handleUploadVersion = async (e: FormEvent) => {
     e.preventDefault();
@@ -552,7 +679,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
                       onClick={() => openEditApp(a.id)}
                       className="text-xs font-medium text-[#1D4ED8] hover:underline cursor-pointer"
                     >
-                      Versiones
+                      Editar
                     </button>
                     <button
                       type="button"
@@ -674,34 +801,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
             </div>
           )}
 
-          <div>
-            <p className="text-xs font-medium text-[#111315] mb-2">
-              Portada sugerida
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {COVER_PRESETS.map((preset) => (
-                <button
-                  key={preset.src}
-                  type="button"
-                  onClick={() => setNewCover(preset.src)}
-                  className={`overflow-hidden rounded-md border text-left cursor-pointer ${
-                    newCover === preset.src
-                      ? 'border-[#1D4ED8] ring-2 ring-[#1D4ED8]/20'
-                      : 'border-[#E4E5E7]'
-                  }`}
-                >
-                  <img
-                    src={preset.src}
-                    alt={preset.label}
-                    className="aspect-[4/3] w-full object-cover"
-                  />
-                  <span className="block px-2 py-1 text-[11px] text-[#596069]">
-                    {preset.label}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+          {renderCoverPicker(newCover, setNewCover)}
 
           <button
             type="submit"
@@ -737,6 +837,107 @@ export function AdminPage({ navigate }: AdminPageProps) {
               {selectedApp.published ? 'Pasar a borrador' : 'Publicar app'}
             </button>
           </div>
+
+          <form
+            onSubmit={handleUpdateApp}
+            className="rounded-lg border border-[#E4E5E7] bg-white p-6 space-y-5"
+          >
+            <h3 className="font-display text-lg font-semibold text-[#111315]">
+              Datos de la aplicación
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-[#111315] mb-1">
+                  Nombre
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-[#111315] mb-1">
+                  Descripción
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:col-span-2">
+                <div>
+                  <label className="block text-xs font-medium text-[#111315] mb-1">
+                    Tipo
+                  </label>
+                  <select
+                    value={editType}
+                    onChange={(e) => setEditType(e.target.value as AppType)}
+                    className="w-full rounded-md border border-[#D4D7DC] bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="DOWNLOAD">Descargable</option>
+                    <option value="WEB">Aplicación web</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#111315] mb-1">
+                    Precio
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={editPrice}
+                    onChange={(e) => setEditPrice(e.target.value)}
+                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[#111315] mb-1">
+                    Moneda
+                  </label>
+                  <input
+                    type="text"
+                    value={editCurrency}
+                    onChange={(e) => setEditCurrency(e.target.value.toUpperCase())}
+                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+              </div>
+              {editType === 'DOWNLOAD' && Number(editPrice) > 0 && (
+                <div className="max-w-xs">
+                  <label className="block text-xs font-medium text-[#111315] mb-1">
+                    Máximo de activaciones por licencia
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="500"
+                    value={editMaxAct}
+                    onChange={(e) => setEditMaxAct(e.target.value)}
+                    className="w-full rounded-md border border-[#D4D7DC] px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+              )}
+            </div>
+
+            {renderCoverPicker(editCover, setEditCover)}
+
+            <div className="pt-1">
+              <button
+                type="submit"
+                disabled={savingEdit || uploadingCover}
+                className="rounded-md bg-[#1D4ED8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E40AF] disabled:opacity-50 cursor-pointer"
+              >
+                {savingEdit ? 'Guardando...' : 'Guardar cambios'}
+              </button>
+            </div>
+          </form>
 
           <form
             onSubmit={handleUploadVersion}
