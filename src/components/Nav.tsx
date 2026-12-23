@@ -22,7 +22,8 @@ export function Nav({ path, navigate }: NavProps) {
     { href: '/', label: 'Catálogo' },
     { href: '/licencias', label: 'Licencias' },
     ...(user ? [{ href: '/me', label: unreadNotifications > 0 ? `Mis apps (${unreadNotifications})` : 'Mis apps' }] : []),
-    ...(user ? [{ href: '/admin', label: 'Admin' }] : []),
+    ...(user && user.role !== 'ADMIN' && user.canPublish ? [{ href: '/publicar', label: 'Publicar' }] : []),
+    ...(user?.role === 'ADMIN' ? [{ href: '/admin', label: 'Admin' }] : []),
   ];
 
   const handleNav = (href: string) => {

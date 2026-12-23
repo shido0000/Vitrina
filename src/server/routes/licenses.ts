@@ -125,7 +125,6 @@ licensesRouter.post('/validate', async (req, res, next) => {
 licensesRouter.post(
   '/:key/revoke',
   requireAuth,
-  requireRole('ADMIN', 'OWNER'),
   async (req: AuthRequest, res, next) => {
     try {
       const key = String(req.params.key).toUpperCase();
@@ -141,10 +140,12 @@ licensesRouter.post(
         .from(apps)
         .where(eq(apps.id, lic.appId));
 
-      if (
-        req.dbUser!.role !== 'ADMIN' &&
-        appRow?.ownerId !== req.dbUser!.id
-      ) {
+      const isAdmin = req.dbUser!.role === 'ADMIN';
+      const isAuthorizedOwner =
+        (req.dbUser!.role === 'OWNER' || req.dbUser!.canPublish) &&
+        appRow?.ownerId === req.dbUser!.id;
+
+      if (!isAdmin && !isAuthorizedOwner) {
         throw new HttpError(403, 'Acceso denegado.');
       }
 

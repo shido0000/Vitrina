@@ -7,23 +7,23 @@ import { db } from '../../db/index.ts';
 import {
   apps,
   appVersions,
-  licenseActivations,
   licenses,
   requests,
   users,
+  type AppCurrencyPrice,
 } from '../../db/schema.ts';
 import {
   optionalAuth,
   requireAuth,
   requireRole,
   type AuthRequest,
+  type DbUser,
 } from '../middleware/auth.ts';
 import { HttpError } from '../middleware/error.ts';
 import { sha256Hex, verifyVersionChecksum } from '../services/checksum.ts';
-import { notifyOwner } from '../services/notify.ts';
+import { notifyOwner, notifyUser } from '../services/notify.ts';
 import { createPayPalOrder } from '../services/paypal.ts';
 import { issueLicense } from '../services/license.ts';
-import { notifyUser } from '../services/notify.ts';
 import { env, isPayPalConfigured } from '../env.ts';
 import { deleteObject, getObjectStream, putObject, sanitizeFileName } from '../storage.ts';
 import { rateLimit } from 'express-rate-limit';
@@ -38,6 +38,11 @@ const versionUpload = multer({
 const coverUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+const proofUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
 });
 
 function detectImageType(buffer: Buffer): { ext: string; mime: string } | null {
@@ -91,12 +96,90 @@ function isSafeCoverUrl(value: string): boolean {
   }
 }
 
+function canUserPublish(user: DbUser): boolean {
+  return user.role === 'ADMIN' || Boolean(user.canPublish);
+}
+
+function canUserManageApp(user: DbUser, ownerId: string): boolean {
+  return user.role === 'ADMIN' || (Boolean(user.canPublish) && ownerId === user.id);
+}
+
+function normalizeAppPrices(
+  inputPrices: AppCurrencyPrice[] | undefined,
+  fallbackPrice: number,
+  fallbackCurrency: string,
+): { primaryPrice: number; primaryCurrency: string; prices: AppCurrencyPrice[] } {
+  const cleanFallbackCurrency = fallbackCurrency.trim().toUpperCase() || 'USD';
+  const cleanFallbackPrice = Math.max(0, Number(fallbackPrice.toFixed(2)));
+
+  if (!inputPrices || inputPrices.length === 0) {
+    return {
+      primaryPrice: cleanFallbackPrice,
+      primaryCurrency: cleanFallbackCurrency,
+      prices: [{ currency: cleanFallbackCurrency, amount: cleanFallbackPrice }],
+    };
+  }
+
+  const seen = new Set<string>();
+  const deduped: AppCurrencyPrice[] = [];
+  for (const row of inputPrices) {
+    const code = row.currency.trim().toUpperCase();
+    if (!code || seen.has(code)) continue;
+    seen.add(code);
+    deduped.push({ currency: code, amount: Math.max(0, Number(row.amount.toFixed(2))) });
+  }
+
+  if (deduped.length === 0) {
+    return {
+      primaryPrice: cleanFallbackPrice,
+      primaryCurrency: cleanFallbackCurrency,
+      prices: [{ currency: cleanFallbackCurrency, amount: cleanFallbackPrice }],
+    };
+  }
+
+  const matched = deduped.find((p) => p.currency === cleanFallbackCurrency);
+  const primary = matched ?? deduped[0];
+  return {
+    primaryPrice: primary.amount,
+    primaryCurrency: primary.currency,
+    prices: deduped,
+  };
+}
+
+function getEffectivePrices(appRow: typeof apps.$inferSelect): AppCurrencyPrice[] {
+  const baseCurrency = (appRow.currency || 'USD').toUpperCase();
+  const basePrice = Number(appRow.price);
+  if (Array.isArray(appRow.prices) && appRow.prices.length > 0) {
+    const normalized = appRow.prices
+      .filter((p) => p && typeof p.currency === 'string' && Number.isFinite(Number(p.amount)))
+      .map((p) => ({
+        currency: p.currency.toUpperCase(),
+        amount: Math.max(0, Number(Number(p.amount).toFixed(2))),
+      }));
+    if (normalized.length > 0) return normalized;
+  }
+  return [{ currency: baseCurrency, amount: basePrice }];
+}
+
 const requestLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Demasiadas solicitudes. Intenta de nuevo en un minuto.' },
+});
+
+const currencyPriceSchema = z.object({
+  currency: z
+    .string()
+    .trim()
+    .min(2, 'Código de moneda inválido.')
+    .max(8, 'Código de moneda inválido.')
+    .regex(/^[a-zA-Z0-9]+$/, 'La moneda solo debe contener letras o números.'),
+  amount: z.coerce
+    .number()
+    .min(0, 'El precio no puede ser negativo.')
+    .max(1000000, 'El precio supera el límite permitido.'),
 });
 
 const createAppSchema = z.object({
@@ -114,13 +197,16 @@ const createAppSchema = z.object({
   price: z.coerce
     .number()
     .min(0, 'El precio no puede ser negativo.')
-    .max(100000, 'El precio supera el límite permitido.'),
+    .max(1000000, 'El precio supera el límite permitido.')
+    .default(0),
   currency: z
     .string()
     .trim()
-    .min(3, 'La moneda debe tener al menos 3 letras (ej: USD).')
-    .max(5, 'La moneda no debe superar 5 letras.')
+    .min(2, 'La moneda debe tener al menos 2 caracteres (ej: USD).')
+    .max(8, 'La moneda no debe superar 8 caracteres.')
+    .regex(/^[a-zA-Z0-9]+$/, 'La moneda solo debe contener letras o números.')
     .default('USD'),
+  prices: z.array(currencyPriceSchema).max(12, 'Máximo 12 monedas por aplicación.').optional(),
   maxActivations: z.coerce
     .number()
     .int('Las activaciones deben ser un número entero.')
@@ -144,6 +230,11 @@ const publishSchema = z.object({
 
 const requestAppSchema = z.object({
   paymentMethod: z.enum(['PAYPAL', 'MANUAL']).optional(),
+  currency: z.string().trim().min(2).max(8).optional(),
+});
+
+const rejectFeeSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
 });
 
 const createVersionMetaSchema = z.object({
@@ -174,7 +265,6 @@ function validateSafeExternalUrl(raw: string): string {
 }
 
 function sanitizeVersionPublic(v: typeof appVersions.$inferSelect) {
-  // NEVER expose fileKey or externalUrl in public/pre-payment responses
   return {
     id: v.id,
     version: v.version,
@@ -208,6 +298,7 @@ appsRouter.get('/', async (_req, res, next) => {
 
     const result = publishedApps.map((a) => {
       const latest = versionByApp.get(a.id);
+      const effectivePrices = getEffectivePrices(a);
       return {
         id: a.id,
         name: a.name,
@@ -215,6 +306,7 @@ appsRouter.get('/', async (_req, res, next) => {
         type: a.type,
         price: Number(a.price),
         currency: a.currency,
+        prices: effectivePrices,
         maxActivations: Number(a.price) <= 0 ? 1 : a.maxActivations,
         coverImage: a.coverImage,
         published: a.published,
@@ -229,13 +321,117 @@ appsRouter.get('/', async (_req, res, next) => {
   }
 });
 
+appsRouter.get('/mine', requireAuth, async (req: AuthRequest, res, next) => {
+  try {
+    const user = req.dbUser!;
+    const myApps = await db
+      .select()
+      .from(apps)
+      .where(eq(apps.ownerId, user.id))
+      .orderBy(desc(apps.createdAt));
+
+    const allVersions = await db
+      .select()
+      .from(appVersions)
+      .orderBy(desc(appVersions.createdAt));
+
+    const versionsMap = new Map<string, typeof appVersions.$inferSelect[]>();
+    for (const v of allVersions) {
+      const list = versionsMap.get(v.appId) ?? [];
+      list.push(v);
+      versionsMap.set(v.appId, list);
+    }
+
+    res.json({
+      apps: myApps.map((a) => ({
+        id: a.id,
+        ownerId: a.ownerId,
+        name: a.name,
+        description: a.description,
+        type: a.type,
+        price: Number(a.price),
+        currency: a.currency,
+        prices: getEffectivePrices(a),
+        maxActivations: a.maxActivations,
+        coverImage: a.coverImage,
+        published: a.published,
+        listingFeeStatus: a.listingFeeStatus,
+        listingFeeAmount: Number(a.listingFeeAmount ?? 0),
+        listingFeeCurrency: a.listingFeeCurrency || 'USD',
+        hasListingProof: Boolean(a.listingFeeProofKey),
+        listingFeeProofName: a.listingFeeProofName,
+        listingFeeRejectReason: a.listingFeeRejectReason,
+        createdAt: a.createdAt,
+        versions: (versionsMap.get(a.id) ?? []).map(sanitizeVersionPublic),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+appsRouter.get(
+  '/admin/listing-fees',
+  requireAuth,
+  requireRole('ADMIN'),
+  async (_req, res, next) => {
+    try {
+      const rows = await db
+        .select({
+          id: apps.id,
+          name: apps.name,
+          type: apps.type,
+          listingFeeStatus: apps.listingFeeStatus,
+          listingFeeAmount: apps.listingFeeAmount,
+          listingFeeCurrency: apps.listingFeeCurrency,
+          listingFeeProofKey: apps.listingFeeProofKey,
+          listingFeeProofName: apps.listingFeeProofName,
+          createdAt: apps.createdAt,
+          ownerEmail: users.email,
+          ownerUsername: users.username,
+        })
+        .from(apps)
+        .innerJoin(users, eq(apps.ownerId, users.id))
+        .where(eq(apps.listingFeeStatus, 'REVIEW'))
+        .orderBy(desc(apps.createdAt));
+
+      res.json({
+        listingFees: rows.map((r) => ({
+          id: r.id,
+          name: r.name,
+          type: r.type,
+          listingFeeStatus: r.listingFeeStatus,
+          listingFeeAmount: Number(r.listingFeeAmount ?? 0),
+          listingFeeCurrency: r.listingFeeCurrency || 'USD',
+          hasProof: Boolean(r.listingFeeProofKey),
+          proofName: r.listingFeeProofName,
+          createdAt: r.createdAt,
+          ownerEmail: r.ownerEmail,
+          ownerUsername: r.ownerUsername,
+        })),
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 appsRouter.get(
   '/admin/all',
   requireAuth,
   requireRole('ADMIN'),
   async (_req, res, next) => {
     try {
-      const allApps = await db.select().from(apps).orderBy(desc(apps.createdAt));
+      const allApps = await db
+        .select({
+          app: apps,
+          ownerEmail: users.email,
+          ownerUsername: users.username,
+        })
+        .from(apps)
+        .innerJoin(users, eq(apps.ownerId, users.id))
+        .orderBy(desc(apps.createdAt));
+
       const allVersions = await db
         .select()
         .from(appVersions)
@@ -249,16 +445,26 @@ appsRouter.get(
       }
 
       res.json({
-        apps: allApps.map((a) => ({
+        apps: allApps.map(({ app: a, ownerEmail, ownerUsername }) => ({
           id: a.id,
+          ownerId: a.ownerId,
+          ownerEmail,
+          ownerUsername,
           name: a.name,
           description: a.description,
           type: a.type,
           price: Number(a.price),
           currency: a.currency,
+          prices: getEffectivePrices(a),
           maxActivations: a.maxActivations,
           coverImage: a.coverImage,
           published: a.published,
+          listingFeeStatus: a.listingFeeStatus,
+          listingFeeAmount: Number(a.listingFeeAmount ?? 0),
+          listingFeeCurrency: a.listingFeeCurrency || 'USD',
+          hasListingProof: Boolean(a.listingFeeProofKey),
+          listingFeeProofName: a.listingFeeProofName,
+          listingFeeRejectReason: a.listingFeeRejectReason,
           createdAt: a.createdAt,
           versions: (versionsMap.get(a.id) ?? []).map(sanitizeVersionPublic),
         })),
@@ -272,10 +478,12 @@ appsRouter.get(
 appsRouter.post(
   '/cover',
   requireAuth,
-  requireRole('ADMIN'),
   coverUpload.single('image'),
   async (req: AuthRequest, res, next) => {
     try {
+      if (!canUserPublish(req.dbUser!)) {
+        throw new HttpError(403, 'No tienes permiso para subir imágenes de portada.');
+      }
       if (!req.file) {
         throw new HttpError(400, 'Debes seleccionar una imagen para subir.');
       }
@@ -325,8 +533,8 @@ appsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res, next) => {
       throw new HttpError(404, 'Aplicación no encontrada.');
     }
 
-    const isAdmin = req.dbUser?.role === 'ADMIN';
-    if (!appRow.published && !isAdmin) {
+    const canManage = req.dbUser ? canUserManageApp(req.dbUser, appRow.ownerId) : false;
+    if (!appRow.published && !canManage) {
       throw new HttpError(404, 'Aplicación no encontrada.');
     }
 
@@ -337,22 +545,35 @@ appsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res, next) => {
       .orderBy(desc(appVersions.createdAt));
 
     const latest = versions.find((v) => v.isLatest) ?? versions[0] ?? null;
+    const effectivePrices = getEffectivePrices(appRow);
 
     res.json({
       app: {
         id: appRow.id,
+        ownerId: appRow.ownerId,
         name: appRow.name,
         description: appRow.description,
         type: appRow.type,
         price: Number(appRow.price),
         currency: appRow.currency,
+        prices: effectivePrices,
         maxActivations: Number(appRow.price) <= 0 ? 1 : appRow.maxActivations,
         coverImage: appRow.coverImage,
         published: appRow.published,
+        ...(canManage
+          ? {
+              listingFeeStatus: appRow.listingFeeStatus,
+              listingFeeAmount: Number(appRow.listingFeeAmount ?? 0),
+              listingFeeCurrency: appRow.listingFeeCurrency || 'USD',
+              hasListingProof: Boolean(appRow.listingFeeProofKey),
+              listingFeeProofName: appRow.listingFeeProofName,
+              listingFeeRejectReason: appRow.listingFeeRejectReason,
+            }
+          : {}),
         createdAt: appRow.createdAt,
         latestVersion: latest ? sanitizeVersionPublic(latest) : null,
         versions: versions.map((v) =>
-          isAdmin
+          canManage
             ? { ...sanitizeVersionPublic(v), hasFile: Boolean(v.fileKey), hasExternalUrl: Boolean(v.externalUrl) }
             : sanitizeVersionPublic(v),
         ),
@@ -366,24 +587,45 @@ appsRouter.get('/:id', optionalAuth, async (req: AuthRequest, res, next) => {
 appsRouter.post(
   '/',
   requireAuth,
-  requireRole('ADMIN'),
   async (req: AuthRequest, res, next) => {
     try {
+      const user = req.dbUser!;
+      if (!canUserPublish(user)) {
+        throw new HttpError(
+          403,
+          'No tienes permiso para subir aplicaciones. Solicita acceso al administrador.',
+        );
+      }
+
       const body = createAppSchema.parse(req.body);
+      const { primaryPrice, primaryCurrency, prices } = normalizeAppPrices(
+        body.prices,
+        body.price,
+        body.currency,
+      );
+
+      const isAdmin = user.role === 'ADMIN';
+      const feeAmountNum = Number(user.publishFeeAmount ?? 0);
+      const requiresFee = !isAdmin && user.publishFeeMode === 'PAID' && feeAmountNum > 0;
+
       const id = crypto.randomUUID();
       const [created] = await db
         .insert(apps)
         .values({
           id,
-          ownerId: req.dbUser!.id,
+          ownerId: user.id,
           name: body.name,
           description: body.description,
           type: body.type,
-          price: body.price.toFixed(2),
-          currency: body.currency.toUpperCase(),
-          maxActivations: body.price <= 0 ? 1 : body.maxActivations,
+          price: primaryPrice.toFixed(2),
+          currency: primaryCurrency,
+          prices,
+          maxActivations: primaryPrice <= 0 ? 1 : body.maxActivations,
           coverImage: body.coverImage || null,
           published: false,
+          listingFeeStatus: requiresFee ? 'PENDING' : 'NOT_REQUIRED',
+          listingFeeAmount: requiresFee ? feeAmountNum.toFixed(2) : '0.00',
+          listingFeeCurrency: requiresFee ? (user.publishFeeCurrency || 'USD').toUpperCase() : 'USD',
         })
         .returning();
 
@@ -391,6 +633,8 @@ appsRouter.post(
         app: {
           ...created,
           price: Number(created.price),
+          prices: getEffectivePrices(created),
+          listingFeeAmount: Number(created.listingFeeAmount ?? 0),
         },
       });
     } catch (err) {
@@ -402,32 +646,59 @@ appsRouter.post(
 appsRouter.patch(
   '/:id',
   requireAuth,
-  requireRole('ADMIN'),
   async (req: AuthRequest, res, next) => {
     try {
       const id = String(req.params.id);
+      const user = req.dbUser!;
       const body = updateAppSchema.parse(req.body);
       const [existing] = await db.select().from(apps).where(eq(apps.id, id));
       if (!existing) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (!canUserManageApp(user, existing.ownerId)) {
+        throw new HttpError(403, 'No tienes permiso para editar esta aplicación.');
+      }
 
-      const nextPrice = body.price ?? Number(existing.price);
+      const fallbackPrice = body.price ?? Number(existing.price);
+      const fallbackCurrency = body.currency ?? existing.currency;
+      const shouldUpdatePrices =
+        body.prices !== undefined || body.price !== undefined || body.currency !== undefined;
+
+      const normalized = shouldUpdatePrices
+        ? normalizeAppPrices(
+            body.prices ?? (body.price !== undefined || body.currency !== undefined ? undefined : getEffectivePrices(existing)),
+            fallbackPrice,
+            fallbackCurrency,
+          )
+        : {
+            primaryPrice: Number(existing.price),
+            primaryCurrency: existing.currency,
+            prices: getEffectivePrices(existing),
+          };
+
       const [updated] = await db
         .update(apps)
         .set({
           name: body.name ?? existing.name,
           description: body.description ?? existing.description,
           type: body.type ?? existing.type,
-          price: nextPrice.toFixed(2),
-          currency: (body.currency ?? existing.currency).toUpperCase(),
+          price: normalized.primaryPrice.toFixed(2),
+          currency: normalized.primaryCurrency,
+          prices: normalized.prices,
           maxActivations:
-            nextPrice <= 0 ? 1 : (body.maxActivations ?? existing.maxActivations),
+            normalized.primaryPrice <= 0 ? 1 : (body.maxActivations ?? existing.maxActivations),
           coverImage:
             body.coverImage !== undefined ? body.coverImage : existing.coverImage,
         })
         .where(eq(apps.id, id))
         .returning();
 
-      res.json({ app: { ...updated, price: Number(updated.price) } });
+      res.json({
+        app: {
+          ...updated,
+          price: Number(updated.price),
+          prices: getEffectivePrices(updated),
+          listingFeeAmount: Number(updated.listingFeeAmount ?? 0),
+        },
+      });
     } catch (err) {
       next(err);
     }
@@ -437,13 +708,28 @@ appsRouter.patch(
 appsRouter.patch(
   '/:id/publish',
   requireAuth,
-  requireRole('ADMIN'),
   async (req: AuthRequest, res, next) => {
     try {
       const id = String(req.params.id);
+      const user = req.dbUser!;
       const body = publishSchema.parse(req.body);
       const [existing] = await db.select().from(apps).where(eq(apps.id, id));
       if (!existing) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (!canUserManageApp(user, existing.ownerId)) {
+        throw new HttpError(403, 'No tienes permiso para cambiar el estado de esta aplicación.');
+      }
+
+      if (
+        body.published &&
+        user.role !== 'ADMIN' &&
+        existing.listingFeeStatus !== 'NOT_REQUIRED' &&
+        existing.listingFeeStatus !== 'PAID'
+      ) {
+        throw new HttpError(
+          403,
+          'Debes pagar y obtener la confirmación del administrador antes de publicar esta aplicación.',
+        );
+      }
 
       const [updated] = await db
         .update(apps)
@@ -451,7 +737,149 @@ appsRouter.patch(
         .where(eq(apps.id, id))
         .returning();
 
-      res.json({ app: { ...updated, price: Number(updated.price) } });
+      res.json({
+        app: {
+          ...updated,
+          price: Number(updated.price),
+          prices: getEffectivePrices(updated),
+        },
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+appsRouter.post(
+  '/:id/listing-proof',
+  requireAuth,
+  proofUpload.single('proof'),
+  async (req: AuthRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const user = req.dbUser!;
+      if (!req.file) {
+        throw new HttpError(400, 'Debes adjuntar el comprobante de pago.');
+      }
+
+      const [appRow] = await db.select().from(apps).where(eq(apps.id, id));
+      if (!appRow) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (appRow.ownerId !== user.id && user.role !== 'ADMIN') {
+        throw new HttpError(403, 'No tienes permiso sobre esta aplicación.');
+      }
+      if (
+        appRow.listingFeeStatus !== 'PENDING' &&
+        appRow.listingFeeStatus !== 'REVIEW' &&
+        appRow.listingFeeStatus !== 'REJECTED'
+      ) {
+        throw new HttpError(400, 'Esta aplicación no requiere comprobante de publicación.');
+      }
+
+      const safeName = sanitizeFileName(req.file.originalname);
+      const key = `listing-proofs/${appRow.id}/${Date.now()}-${safeName}`;
+      await putObject(key, req.file.buffer, req.file.mimetype);
+
+      await db
+        .update(apps)
+        .set({
+          listingFeeProofKey: key,
+          listingFeeProofName: safeName,
+          listingFeeStatus: 'REVIEW',
+          listingFeeRejectReason: null,
+        })
+        .where(eq(apps.id, id));
+
+      await notifyOwner('PAYMENT_PROOF', {
+        appName: `${appRow.name} (tarifa de publicación)`,
+        buyerEmail: user.email,
+      });
+
+      res.json({ ok: true, listingFeeStatus: 'REVIEW', proofName: safeName });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+appsRouter.get(
+  '/:id/listing-proof',
+  requireAuth,
+  async (req: AuthRequest, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const user = req.dbUser!;
+      const [appRow] = await db.select().from(apps).where(eq(apps.id, id));
+      if (!appRow || !appRow.listingFeeProofKey) {
+        throw new HttpError(404, 'Comprobante no encontrado.');
+      }
+      if (appRow.ownerId !== user.id && user.role !== 'ADMIN') {
+        throw new HttpError(403, 'Acceso denegado.');
+      }
+
+      const { stream, contentType } = await getObjectStream(appRow.listingFeeProofKey);
+      const safeName = sanitizeFileName(appRow.listingFeeProofName ?? 'comprobante');
+      res.setHeader('Content-Type', contentType || 'application/octet-stream');
+      res.setHeader('Content-Disposition', `inline; filename="${safeName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Cache-Control', 'no-store');
+      stream.pipe(res);
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+appsRouter.post(
+  '/:id/listing-confirm',
+  requireAuth,
+  requireRole('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const [appRow] = await db.select().from(apps).where(eq(apps.id, id));
+      if (!appRow) throw new HttpError(404, 'Aplicación no encontrada.');
+
+      await db
+        .update(apps)
+        .set({ listingFeeStatus: 'PAID', listingFeeRejectReason: null })
+        .where(eq(apps.id, id));
+
+      await notifyUser(appRow.ownerId, 'PAYMENT_CONFIRMED', {
+        appName: `${appRow.name} (publicación habilitada)`,
+      });
+
+      res.json({ ok: true, listingFeeStatus: 'PAID' });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+appsRouter.post(
+  '/:id/listing-reject',
+  requireAuth,
+  requireRole('ADMIN'),
+  async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const body = rejectFeeSchema.parse(req.body ?? {});
+      const [appRow] = await db.select().from(apps).where(eq(apps.id, id));
+      if (!appRow) throw new HttpError(404, 'Aplicación no encontrada.');
+
+      await db
+        .update(apps)
+        .set({
+          listingFeeStatus: 'REJECTED',
+          listingFeeRejectReason: body.reason ?? 'Comprobante inválido o incompleto.',
+        })
+        .where(eq(apps.id, id));
+
+      await notifyUser(appRow.ownerId, 'PAYMENT_REJECTED', {
+        appName: `${appRow.name} (tarifa de publicación)`,
+        reason: body.reason ?? 'Comprobante inválido o incompleto.',
+      });
+
+      res.json({ ok: true, listingFeeStatus: 'REJECTED' });
     } catch (err) {
       next(err);
     }
@@ -461,12 +889,15 @@ appsRouter.patch(
 appsRouter.delete(
   '/:id',
   requireAuth,
-  requireRole('ADMIN'),
   async (req: AuthRequest, res, next) => {
     try {
       const id = String(req.params.id);
+      const user = req.dbUser!;
       const [existing] = await db.select().from(apps).where(eq(apps.id, id));
       if (!existing) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (!canUserManageApp(user, existing.ownerId)) {
+        throw new HttpError(403, 'No tienes permiso para eliminar esta aplicación.');
+      }
 
       const versions = await db
         .select({ fileKey: appVersions.fileKey })
@@ -491,13 +922,16 @@ appsRouter.delete(
 appsRouter.post(
   '/:id/versions',
   requireAuth,
-  requireRole('ADMIN'),
   versionUpload.single('file'),
   async (req: AuthRequest, res, next) => {
     try {
       const appId = String(req.params.id);
+      const user = req.dbUser!;
       const [appRow] = await db.select().from(apps).where(eq(apps.id, appId));
       if (!appRow) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (!canUserManageApp(user, appRow.ownerId)) {
+        throw new HttpError(403, 'No tienes permiso para subir versiones a esta aplicación.');
+      }
 
       const meta = createVersionMetaSchema.parse({
         version: req.body?.version,
@@ -583,11 +1017,16 @@ appsRouter.post(
 appsRouter.post(
   '/:id/versions/:vid/verify',
   requireAuth,
-  requireRole('ADMIN'),
   async (req: AuthRequest, res, next) => {
     try {
       const appId = String(req.params.id);
       const vid = String(req.params.vid);
+      const [appRow] = await db.select().from(apps).where(eq(apps.id, appId));
+      if (!appRow) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (!canUserManageApp(req.dbUser!, appRow.ownerId)) {
+        throw new HttpError(403, 'No tienes permiso para verificar esta versión.');
+      }
+
       const [version] = await db
         .select()
         .from(appVersions)
@@ -605,10 +1044,15 @@ appsRouter.post(
 appsRouter.get(
   '/:id/licenses',
   requireAuth,
-  requireRole('ADMIN'),
   async (req: AuthRequest, res, next) => {
     try {
       const appId = String(req.params.id);
+      const [appRow] = await db.select().from(apps).where(eq(apps.id, appId));
+      if (!appRow) throw new HttpError(404, 'Aplicación no encontrada.');
+      if (!canUserManageApp(req.dbUser!, appRow.ownerId)) {
+        throw new HttpError(403, 'No tienes permiso para ver las licencias de esta aplicación.');
+      }
+
       const rows = await db
         .select({
           id: licenses.id,
@@ -660,13 +1104,27 @@ appsRouter.post(
         );
       }
 
-      const priceNum = Number(appRow.price);
+      const availablePrices = getEffectivePrices(appRow);
+      let selectedPrice = availablePrices[0];
+      if (body.currency) {
+        const wanted = body.currency.toUpperCase();
+        const found = availablePrices.find((p) => p.currency === wanted);
+        if (!found) {
+          throw new HttpError(
+            400,
+            `La moneda "${wanted}" no está disponible para esta aplicación.`,
+          );
+        }
+        selectedPrice = found;
+      }
+
+      const priceNum = selectedPrice.amount;
+      const currencyCode = selectedPrice.currency;
       const isPaid = priceNum > 0;
 
       if (isPaid) {
         const method = body.paymentMethod ?? 'PAYPAL';
 
-        // Check active duplicate request
         const existingRows = await db
           .select()
           .from(requests)
@@ -715,7 +1173,7 @@ appsRouter.post(
           paymentMethod: method,
           paymentStatus,
           paymentAmount: priceNum.toFixed(2),
-          paymentCurrency: appRow.currency,
+          paymentCurrency: currencyCode,
         });
 
         await notifyOwner('NEW_REQUEST', {
@@ -729,7 +1187,7 @@ appsRouter.post(
           if (isPayPalConfigured) {
             const order = await createPayPalOrder({
               amount: priceNum,
-              currency: appRow.currency,
+              currency: currencyCode,
               referenceId: requestId,
               appName: appRow.name,
             });
@@ -780,7 +1238,7 @@ appsRouter.post(
         paymentMethod: null,
         paymentStatus: 'NOT_REQUIRED',
         paymentAmount: '0.00',
-        paymentCurrency: appRow.currency,
+        paymentCurrency: currencyCode,
       });
 
       await notifyOwner('NEW_REQUEST', {

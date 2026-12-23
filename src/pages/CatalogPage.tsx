@@ -9,7 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { CoverMedia } from '../components/CoverMedia.tsx';
-import { api, formatMoney } from '../lib/api.ts';
+import { api, formatMoney, getAppPrices } from '../lib/api.ts';
 import type { AppItem } from '../lib/types.ts';
 
 interface CatalogPageProps {
@@ -364,6 +364,13 @@ export function CatalogPage({ navigate }: CatalogPageProps) {
                       <p className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
                         {formatMoney(spotlightApp.price, spotlightApp.currency)}
                       </p>
+                      {getAppPrices(spotlightApp).length > 1 && (
+                        <p className="mt-0.5 font-mono text-[11px] text-[#525B6B] dark:text-[#94A0B5]">
+                          {getAppPrices(spotlightApp)
+                            .map((p) => p.currency)
+                            .join(' · ')}
+                        </p>
+                      )}
                     </div>
                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#2563EB] dark:text-[#60A5FA] group-hover:translate-x-0.5 transition-transform">
                       <span>Ver detalles</span>
@@ -411,9 +418,18 @@ export function CatalogPage({ navigate }: CatalogPageProps) {
                         {item.description}
                       </p>
                       <div className="mt-auto flex items-center justify-between border-t border-[#E8EBF2] dark:border-[#1E2636] pt-4 mt-6">
-                        <span className="font-mono text-base font-semibold tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
-                          {formatMoney(item.price, item.currency)}
-                        </span>
+                        <div>
+                          <span className="font-mono text-base font-semibold tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
+                            {formatMoney(item.price, item.currency)}
+                          </span>
+                          {getAppPrices(item).length > 1 && (
+                            <p className="font-mono text-[10px] text-[#737E92] dark:text-[#7E8BA3]">
+                              {getAppPrices(item)
+                                .map((p) => p.currency)
+                                .join(' · ')}
+                            </p>
+                          )}
+                        </div>
                         <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-[#60A5FA] group-hover:translate-x-0.5 transition-transform">
                           <span>Ver detalles</span>
                           <ArrowUpRight className="h-3.5 w-3.5" />

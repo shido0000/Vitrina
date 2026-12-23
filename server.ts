@@ -17,6 +17,7 @@ import {
 } from './src/server/env.ts';
 import { requireAuth, requireRole } from './src/server/middleware/auth.ts';
 import { errorHandler } from './src/server/middleware/error.ts';
+import { adminUsersRouter } from './src/server/routes/adminUsers.ts';
 import { appsRouter } from './src/server/routes/apps.ts';
 import { authRouter } from './src/server/routes/auth.ts';
 import { downloadsRouter } from './src/server/routes/downloads.ts';
@@ -148,6 +149,7 @@ async function startServer() {
     },
   );
 
+  app.use('/api/admin/users', adminUsersRouter);
   app.use('/api/auth', authLimiter, authRouter);
   app.use('/api/apps', appsRouter);
   app.use('/api/requests', requestsRouter);

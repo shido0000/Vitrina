@@ -8,6 +8,7 @@ import { CatalogPage } from './pages/CatalogPage.tsx';
 import { LicensesPage } from './pages/LicensesPage.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { MePage } from './pages/MePage.tsx';
+import { PublisherPage } from './pages/PublisherPage.tsx';
 
 function RouterShell() {
   const [path, setPath] = useState(() => window.location.pathname || '/');
@@ -33,6 +34,9 @@ function RouterShell() {
     }
     if (path === '/me') {
       return <MePage navigate={navigate} />;
+    }
+    if (path === '/publicar') {
+      return <PublisherPage navigate={navigate} />;
     }
     if (path === '/licencias') {
       return <LicensesPage />;

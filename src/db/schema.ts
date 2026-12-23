@@ -36,10 +36,21 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   displayName: text('display_name'),
   role: roleEnum('role').default('USER').notNull(),
+  canPublish: boolean('can_publish').default(false).notNull(),
+  publishFeeMode: text('publish_fee_mode').default('FREE').notNull(),
+  publishFeeAmount: numeric('publish_fee_amount', { precision: 12, scale: 2 })
+    .default('0')
+    .notNull(),
+  publishFeeCurrency: text('publish_fee_currency').default('USD').notNull(),
   telegramChatId: text('telegram_chat_id'),
   emailOptIn: boolean('email_opt_in').default(true).notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+export interface AppCurrencyPrice {
+  currency: string;
+  amount: number;
+}
 
 export const apps = pgTable('apps', {
   id: text('id').primaryKey(),
@@ -51,9 +62,18 @@ export const apps = pgTable('apps', {
   type: appTypeEnum('type').notNull(),
   price: numeric('price', { precision: 12, scale: 2 }).default('0').notNull(),
   currency: text('currency').default('USD').notNull(),
+  prices: jsonb('prices').$type<AppCurrencyPrice[]>(),
   maxActivations: integer('max_activations').default(5).notNull(),
   coverImage: text('cover_image'),
   published: boolean('published').default(false).notNull(),
+  listingFeeStatus: text('listing_fee_status').default('NOT_REQUIRED').notNull(),
+  listingFeeAmount: numeric('listing_fee_amount', { precision: 12, scale: 2 })
+    .default('0')
+    .notNull(),
+  listingFeeCurrency: text('listing_fee_currency').default('USD').notNull(),
+  listingFeeProofKey: text('listing_fee_proof_key'),
+  listingFeeProofName: text('listing_fee_proof_name'),
+  listingFeeRejectReason: text('listing_fee_reject_reason'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

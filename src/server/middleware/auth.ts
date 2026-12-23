@@ -17,6 +17,10 @@ export interface DbUser {
   email: string;
   displayName: string | null;
   role: AppRole;
+  canPublish: boolean;
+  publishFeeMode: string;
+  publishFeeAmount: string;
+  publishFeeCurrency: string;
   telegramChatId: string | null;
   emailOptIn: boolean;
   createdAt: Date;

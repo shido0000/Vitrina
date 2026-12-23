@@ -8,6 +8,13 @@ export type PaymentStatus =
   | 'PAID'
   | 'REJECTED';
 export type RequestStatus = 'AUTO_APPROVED' | 'DELIVERED' | 'REVOKED';
+export type PublishFeeMode = 'FREE' | 'PAID';
+export type ListingFeeStatus = 'NOT_REQUIRED' | 'PENDING' | 'REVIEW' | 'PAID' | 'REJECTED';
+
+export interface AppCurrencyPrice {
+  currency: string;
+  amount: number;
+}
 
 export interface CurrentUser {
   id: string;
@@ -15,10 +22,42 @@ export interface CurrentUser {
   email: string;
   displayName: string | null;
   role: AppRole;
+  canPublish?: boolean;
+  publishFeeMode?: PublishFeeMode;
+  publishFeeAmount?: number;
+  publishFeeCurrency?: string;
   telegramChatId: string | null;
   emailOptIn: boolean;
   hasPassword?: boolean;
   createdAt?: string;
+}
+
+export interface AdminUserItem {
+  id: string;
+  username: string | null;
+  email: string;
+  displayName: string | null;
+  role: AppRole;
+  canPublish: boolean;
+  publishFeeMode: PublishFeeMode;
+  publishFeeAmount: number;
+  publishFeeCurrency: string;
+  appCount: number;
+  createdAt: string;
+}
+
+export interface ListingFeeInboxItem {
+  id: string;
+  name: string;
+  type: AppType;
+  listingFeeStatus: ListingFeeStatus;
+  listingFeeAmount: number;
+  listingFeeCurrency: string;
+  hasProof: boolean;
+  proofName: string | null;
+  createdAt: string;
+  ownerEmail: string;
+  ownerUsername: string | null;
 }
 
 export interface PublicConfig {
@@ -46,14 +85,24 @@ export interface AppVersionItem {
 
 export interface AppItem {
   id: string;
+  ownerId?: string;
+  ownerEmail?: string;
+  ownerUsername?: string | null;
   name: string;
   description: string;
   type: AppType;
   price: number;
   currency: string;
+  prices?: AppCurrencyPrice[];
   maxActivations: number;
   coverImage: string | null;
   published: boolean;
+  listingFeeStatus?: ListingFeeStatus;
+  listingFeeAmount?: number;
+  listingFeeCurrency?: string;
+  hasListingProof?: boolean;
+  listingFeeProofName?: string | null;
+  listingFeeRejectReason?: string | null;
   createdAt: string;
   latestVersion: AppVersionItem | null;
   versions?: AppVersionItem[];

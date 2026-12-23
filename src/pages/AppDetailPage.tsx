@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Copy, ExternalLink, KeyRound } fro
 import { CoverMedia } from '../components/CoverMedia.tsx';
 import { ChecksumStatusText } from '../components/StatusText.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
-import { api, formatBytes, formatMoney } from '../lib/api.ts';
+import { api, formatBytes, formatMoney, getAppPrices } from '../lib/api.ts';
 import type {
   AppItem,
   PaymentMethod,
@@ -21,6 +21,7 @@ export function AppDetailPage({ appId, navigate }: AppDetailPageProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('PAYPAL');
+  const [selectedCurrency, setSelectedCurrency] = useState<string>('USD');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<RequestCreationResponse | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
@@ -34,6 +35,8 @@ export function AppDetailPage({ appId, navigate }: AppDetailPageProps) {
       .then((res) => {
         if (active) {
           setApp(res.app);
+          const prices = getAppPrices(res.app);
+          setSelectedCurrency(prices[0]?.currency ?? res.app.currency);
           setError(null);
         }
       })
@@ -60,11 +63,15 @@ export function AppDetailPage({ appId, navigate }: AppDetailPageProps) {
       }
     }
 
+    const prices = getAppPrices(app);
+    const activePrice = prices.find((p) => p.currency === selectedCurrency) ?? prices[0];
+
     setSubmitting(true);
     try {
       const res = await api.requestApp(
         app.id,
-        app.price > 0 ? paymentMethod : undefined,
+        activePrice.amount > 0 ? paymentMethod : undefined,
+        activePrice.currency,
       );
       setResult(res);
     } catch (err) {
@@ -104,7 +111,10 @@ export function AppDetailPage({ appId, navigate }: AppDetailPageProps) {
   }
 
   const latest = app.latestVersion;
-  const isPaid = app.price > 0;
+  const availablePrices = getAppPrices(app);
+  const activePrice =
+    availablePrices.find((p) => p.currency === selectedCurrency) ?? availablePrices[0];
+  const isPaid = activePrice.amount > 0;
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-10 pb-24">
@@ -192,8 +202,31 @@ export function AppDetailPage({ appId, navigate }: AppDetailPageProps) {
               {app.name}
             </h1>
             <p className="mt-4 font-mono text-3xl font-semibold tabular-nums text-[#0F141C] dark:text-[#F3F5F9]">
-              {formatMoney(app.price, app.currency)}
+              {formatMoney(activePrice.amount, activePrice.currency)}
             </p>
+            {availablePrices.length > 1 && !result && (
+              <div className="mt-4 space-y-1.5">
+                <p className="text-[11px] font-medium text-[#525B6B] dark:text-[#94A0B5]">
+                  Moneda de pago
+                </p>
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-[#E8EBF2] p-1 dark:bg-[#1A2232]">
+                  {availablePrices.map((p) => (
+                    <button
+                      key={p.currency}
+                      type="button"
+                      onClick={() => setSelectedCurrency(p.currency)}
+                      className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium cursor-pointer transition-all ${
+                        activePrice.currency === p.currency
+                          ? 'bg-white text-[#0F141C] shadow-sm dark:bg-[#273247] dark:text-[#F3F5F9]'
+                          : 'text-[#525B6B] hover:text-[#0F141C] dark:text-[#94A0B5] dark:hover:text-[#F3F5F9]'
+                      }`}
+                    >
+                      {p.currency}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <dl className="space-y-3 border-y border-[#E8EBF2] dark:border-[#1E2636] py-5 text-xs">

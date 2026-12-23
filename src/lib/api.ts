@@ -1,13 +1,17 @@
 import { authFetch, getIdTokenOrNull } from './firebase.ts';
 import type {
   AdminStats,
+  AdminUserItem,
+  AppCurrencyPrice,
   AppItem,
   CurrentUser,
   InboxItem,
   LicenseItem,
+  ListingFeeInboxItem,
   NotificationItem,
   PaymentMethod,
   PublicConfig,
+  PublishFeeMode,
   RequestCreationResponse,
   RequestItem,
 } from './types.ts';
@@ -150,10 +154,18 @@ export const api = {
 
   listApps: () => publicGet<{ apps: AppItem[] }>('/api/apps'),
 
+  listMyPublishedApps: async () =>
+    parseResponse<{ apps: AppItem[] }>(await authFetch('/api/apps/mine')),
+
   getApp: (id: string) => publicGet<{ app: AppItem }>(`/api/apps/${id}`),
 
   listAdminApps: async () =>
     parseResponse<{ apps: AppItem[] }>(await authFetch('/api/apps/admin/all')),
+
+  listListingFees: async () =>
+    parseResponse<{ listingFees: ListingFeeInboxItem[] }>(
+      await authFetch('/api/apps/admin/listing-fees'),
+    ),
 
   createApp: async (payload: {
     name: string;
@@ -161,6 +173,7 @@ export const api = {
     type: 'DOWNLOAD' | 'WEB';
     price: number;
     currency: string;
+    prices?: AppCurrencyPrice[];
     maxActivations: number;
     coverImage?: string | null;
   }) =>
@@ -190,6 +203,7 @@ export const api = {
       type: 'DOWNLOAD' | 'WEB';
       price: number;
       currency: string;
+      prices: AppCurrencyPrice[];
       maxActivations: number;
       coverImage: string | null;
     }>,
@@ -206,6 +220,41 @@ export const api = {
       await authFetch(`/api/apps/${id}/publish`, {
         method: 'PATCH',
         body: JSON.stringify({ published }),
+      }),
+    ),
+
+  uploadListingProof: async (appId: string, file: File) => {
+    const fd = new FormData();
+    fd.append('proof', file);
+    return parseResponse<{ ok: boolean; listingFeeStatus: string; proofName: string }>(
+      await authFetch(`/api/apps/${appId}/listing-proof`, {
+        method: 'POST',
+        body: fd,
+      }),
+    );
+  },
+
+  fetchListingProofBlob: async (appId: string) => {
+    const res = await authFetch(`/api/apps/${appId}/listing-proof`);
+    if (!res.ok) {
+      throw new Error('No se pudo cargar el comprobante de publicación.');
+    }
+    return {
+      blob: await res.blob(),
+      contentType: res.headers.get('content-type') ?? 'application/octet-stream',
+    };
+  },
+
+  confirmListingFee: async (appId: string) =>
+    parseResponse<{ ok: boolean; listingFeeStatus: string }>(
+      await authFetch(`/api/apps/${appId}/listing-confirm`, { method: 'POST' }),
+    ),
+
+  rejectListingFee: async (appId: string, reason?: string) =>
+    parseResponse<{ ok: boolean; listingFeeStatus: string }>(
+      await authFetch(`/api/apps/${appId}/listing-reject`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: reason || undefined }),
       }),
     ),
 
@@ -239,11 +288,18 @@ export const api = {
       await authFetch(`/api/apps/${appId}/licenses`),
     ),
 
-  requestApp: async (appId: string, paymentMethod?: PaymentMethod) =>
+  requestApp: async (
+    appId: string,
+    paymentMethod?: PaymentMethod,
+    currency?: string,
+  ) =>
     parseResponse<RequestCreationResponse>(
       await authFetch(`/api/apps/${appId}/request`, {
         method: 'POST',
-        body: JSON.stringify(paymentMethod ? { paymentMethod } : {}),
+        body: JSON.stringify({
+          ...(paymentMethod ? { paymentMethod } : {}),
+          ...(currency ? { currency } : {}),
+        }),
       }),
     ),
 
@@ -343,18 +399,42 @@ export const api = {
 
   adminStats: async () =>
     parseResponse<AdminStats>(await authFetch('/api/admin/stats')),
+
+  listAdminUsers: async () =>
+    parseResponse<{ users: AdminUserItem[] }>(await authFetch('/api/admin/users')),
+
+  updateUserPublishAccess: async (
+    userId: string,
+    payload: {
+      canPublish: boolean;
+      publishFeeMode: PublishFeeMode;
+      publishFeeAmount: number;
+      publishFeeCurrency: string;
+    },
+  ) =>
+    parseResponse<{ user: AdminUserItem }>(
+      await authFetch(`/api/admin/users/${userId}/publish-access`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }),
+    ),
 };
 
 export function formatMoney(amount: number, currency = 'USD'): string {
   if (amount <= 0) return 'Gratis';
+  const code = currency.toUpperCase();
+  // Custom currencies like MLC or CUP format cleanly with code suffix
+  if (code === 'MLC' || code === 'USDT') {
+    return `${amount.toFixed(2)} ${code}`;
+  }
   try {
     return new Intl.NumberFormat('es-ES', {
       style: 'currency',
-      currency: currency.toUpperCase(),
+      currency: code,
       minimumFractionDigits: 2,
     }).format(amount);
   } catch {
-    return `${amount.toFixed(2)} ${currency}`;
+    return `${amount.toFixed(2)} ${code}`;
   }
 }
 
@@ -363,4 +443,11 @@ export function formatBytes(bytes: number | null | undefined): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function getAppPrices(app: Pick<AppItem, 'price' | 'currency' | 'prices'>): AppCurrencyPrice[] {
+  if (Array.isArray(app.prices) && app.prices.length > 0) {
+    return app.prices;
+  }
+  return [{ currency: (app.currency || 'USD').toUpperCase(), amount: Number(app.price ?? 0) }];
 }
