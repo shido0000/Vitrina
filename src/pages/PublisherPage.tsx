@@ -118,8 +118,8 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
     loadMine();
   }, [loadMine]);
 
-  const openEditApp = async (appId: string) => {
-    setBanner(null);
+  const openEditApp = async (appId: string, preserveBanner = false) => {
+    if (!preserveBanner) setBanner(null);
     try {
       const [{ app }, { licenses }] = await Promise.all([
         api.getApp(appId),
@@ -193,6 +193,7 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
   const handleUploadCover = async (
     e: ChangeEvent<HTMLInputElement>,
     onUploaded: (url: string) => void,
+    appIdToSave?: string,
   ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -202,7 +203,20 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
     try {
       const { coverImage } = await api.uploadCover(file);
       onUploaded(coverImage);
-      setBanner({ kind: 'ok', text: `Imagen "${file.name}" subida correctamente.` });
+      if (appIdToSave) {
+        await api.updateApp(appIdToSave, { coverImage });
+        setSelectedApp((prev) => (prev && prev.id === appIdToSave ? { ...prev, coverImage } : prev));
+        await loadMine();
+        setBanner({
+          kind: 'ok',
+          text: `Imagen "${file.name}" subida y guardada en la aplicación.`,
+        });
+      } else {
+        setBanner({
+          kind: 'ok',
+          text: `Imagen "${file.name}" lista. Se guardará al crear la aplicación.`,
+        });
+      }
     } catch (err) {
       setBanner({
         kind: 'err',
@@ -213,19 +227,45 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
     }
   };
 
-  const renderCoverPicker = (value: string, onChange: (url: string) => void, appType: AppType) => (
+  const handleSelectPresetCover = async (
+    url: string,
+    onChange: (url: string) => void,
+    appIdToSave?: string,
+  ) => {
+    onChange(url);
+    if (!appIdToSave) return;
+    setBanner(null);
+    try {
+      await api.updateApp(appIdToSave, { coverImage: url });
+      setSelectedApp((prev) => (prev && prev.id === appIdToSave ? { ...prev, coverImage: url } : prev));
+      await loadMine();
+      setBanner({ kind: 'ok', text: 'Portada actualizada y guardada.' });
+    } catch (err) {
+      setBanner({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Error guardando la portada.',
+      });
+    }
+  };
+
+  const renderCoverPicker = (
+    value: string,
+    onChange: (url: string) => void,
+    appType: AppType,
+    appIdToSave?: string,
+  ) => (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs font-medium text-[#0F141C] dark:text-[#DCE3F0]">Portada</p>
+        <p className="text-xs font-medium text-[#0F141C] dark:text-[#DCE3F0]">Portada (máx. 15 MB)</p>
         <label className="inline-flex items-center gap-2 rounded-lg border border-[#D8DCE6] bg-white px-3.5 py-1.5 text-xs font-medium text-[#0F141C] hover:bg-[#ECEFF4] dark:border-[#242E42] dark:bg-[#1A2232] dark:text-[#F3F5F9] dark:hover:bg-[#222B3D] cursor-pointer whitespace-nowrap">
           <Upload className="h-3.5 w-3.5" />
           <span>{uploadingCover ? 'Subiendo...' : 'Subir foto propia'}</span>
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp"
             className="hidden"
             disabled={uploadingCover}
-            onChange={(e) => handleUploadCover(e, onChange)}
+            onChange={(e) => handleUploadCover(e, onChange, appIdToSave)}
           />
         </label>
       </div>
@@ -238,7 +278,7 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
             <button
               key={preset.src}
               type="button"
-              onClick={() => onChange(preset.src)}
+              onClick={() => handleSelectPresetCover(preset.src, onChange, appIdToSave)}
               className={`overflow-hidden rounded-lg border text-left cursor-pointer ${
                 value === preset.src
                   ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25 dark:border-[#60A5FA]'
@@ -272,6 +312,7 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
       setNewName('');
       setNewDesc('');
       setNewPrices([{ currency: 'USD', amount: '0' }]);
+      setNewCover(COVER_PRESETS[0].src);
       setBanner({
         kind: 'ok',
         text:
@@ -280,7 +321,7 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
             : `Aplicación "${app.name}" creada. Sube su primera versión para publicarla.`,
       });
       await loadMine();
-      await openEditApp(app.id);
+      await openEditApp(app.id, true);
     } catch (err) {
       setBanner({
         kind: 'err',
@@ -306,7 +347,7 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
       });
       setBanner({ kind: 'ok', text: 'Cambios guardados.' });
       await loadMine();
-      await openEditApp(selectedApp.id);
+      await openEditApp(selectedApp.id, true);
     } catch (err) {
       setBanner({
         kind: 'err',
@@ -704,7 +745,7 @@ export function PublisherPage({ navigate }: PublisherPageProps) {
               )}
             </div>
             <MultiCurrencyEditor rows={editPrices} onChange={setEditPrices} />
-            {renderCoverPicker(editCover, setEditCover, editType)}
+            {renderCoverPicker(editCover, setEditCover, editType, selectedApp.id)}
             <button
               type="submit"
               disabled={savingEdit || uploadingCover}

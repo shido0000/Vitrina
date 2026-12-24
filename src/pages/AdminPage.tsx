@@ -166,8 +166,8 @@ export function AdminPage({ navigate }: AdminPageProps) {
     }
   }, [isAdmin, loadAll]);
 
-  const openEditApp = async (appId: string) => {
-    setBanner(null);
+  const openEditApp = async (appId: string, preserveBanner = false) => {
+    if (!preserveBanner) setBanner(null);
     try {
       const [{ app }, { licenses }] = await Promise.all([
         api.getApp(appId),
@@ -391,12 +391,13 @@ export function AdminPage({ navigate }: AdminPageProps) {
       setNewName('');
       setNewDesc('');
       setNewPrices([{ currency: 'USD', amount: '0' }]);
+      setNewCover(COVER_PRESETS[0].src);
       setBanner({
         kind: 'ok',
         text: `Aplicación "${app.name}" creada. Sube su primera versión antes de publicarla.`,
       });
       await loadAll();
-      await openEditApp(app.id);
+      await openEditApp(app.id, true);
     } catch (err) {
       setBanner({
         kind: 'err',
@@ -408,6 +409,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
   const handleUploadCover = async (
     e: ChangeEvent<HTMLInputElement>,
     onUploaded: (url: string) => void,
+    appIdToSave?: string,
   ) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -417,7 +419,20 @@ export function AdminPage({ navigate }: AdminPageProps) {
     try {
       const { coverImage } = await api.uploadCover(file);
       onUploaded(coverImage);
-      setBanner({ kind: 'ok', text: `Imagen "${file.name}" subida correctamente.` });
+      if (appIdToSave) {
+        await api.updateApp(appIdToSave, { coverImage });
+        setSelectedApp((prev) => (prev && prev.id === appIdToSave ? { ...prev, coverImage } : prev));
+        await loadAll();
+        setBanner({
+          kind: 'ok',
+          text: `Imagen "${file.name}" subida y guardada en la aplicación.`,
+        });
+      } else {
+        setBanner({
+          kind: 'ok',
+          text: `Imagen "${file.name}" lista. Se guardará al crear la aplicación.`,
+        });
+      }
     } catch (err) {
       setBanner({
         kind: 'err',
@@ -425,6 +440,27 @@ export function AdminPage({ navigate }: AdminPageProps) {
       });
     } finally {
       setUploadingCover(false);
+    }
+  };
+
+  const handleSelectPresetCover = async (
+    url: string,
+    onChange: (url: string) => void,
+    appIdToSave?: string,
+  ) => {
+    onChange(url);
+    if (!appIdToSave) return;
+    setBanner(null);
+    try {
+      await api.updateApp(appIdToSave, { coverImage: url });
+      setSelectedApp((prev) => (prev && prev.id === appIdToSave ? { ...prev, coverImage: url } : prev));
+      await loadAll();
+      setBanner({ kind: 'ok', text: 'Portada actualizada y guardada.' });
+    } catch (err) {
+      setBanner({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Error guardando la portada.',
+      });
     }
   };
 
@@ -445,7 +481,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
       });
       setBanner({ kind: 'ok', text: 'Cambios de la aplicación guardados.' });
       await loadAll();
-      await openEditApp(selectedApp.id);
+      await openEditApp(selectedApp.id, true);
     } catch (err) {
       setBanner({
         kind: 'err',
@@ -456,7 +492,12 @@ export function AdminPage({ navigate }: AdminPageProps) {
     }
   };
 
-  const renderCoverPicker = (value: string, onChange: (url: string) => void, appType: AppType) => (
+  const renderCoverPicker = (
+    value: string,
+    onChange: (url: string) => void,
+    appType: AppType,
+    appIdToSave?: string,
+  ) => (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs font-medium text-[#0F141C] dark:text-[#DCE3F0]">
@@ -467,10 +508,10 @@ export function AdminPage({ navigate }: AdminPageProps) {
           <span>{uploadingCover ? 'Subiendo...' : 'Subir foto propia'}</span>
           <input
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp"
             className="hidden"
             disabled={uploadingCover}
-            onChange={(e) => handleUploadCover(e, onChange)}
+            onChange={(e) => handleUploadCover(e, onChange, appIdToSave)}
           />
         </label>
       </div>
@@ -481,14 +522,14 @@ export function AdminPage({ navigate }: AdminPageProps) {
         </div>
         <div className="flex-1 w-full">
           <p className="mb-2 text-[11px] text-[#525B6B] dark:text-[#94A0B5]">
-            O elige una de las portadas sugeridas (JPG, PNG, WebP o GIF, máx. 5 MB):
+            O elige una de las portadas sugeridas (JPG, PNG, WebP, AVIF, BMP o GIF, máx. 15 MB):
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {COVER_PRESETS.map((preset) => (
               <button
                 key={preset.src}
                 type="button"
-                onClick={() => onChange(preset.src)}
+                onClick={() => handleSelectPresetCover(preset.src, onChange, appIdToSave)}
                 className={`overflow-hidden rounded-lg border text-left cursor-pointer transition-all ${
                   value === preset.src
                     ? 'border-[#2563EB] ring-2 ring-[#2563EB]/25 dark:border-[#60A5FA] dark:ring-[#3B82F6]/30'
@@ -1237,7 +1278,7 @@ export function AdminPage({ navigate }: AdminPageProps) {
 
             <MultiCurrencyEditor rows={editPrices} onChange={setEditPrices} />
 
-            {renderCoverPicker(editCover, setEditCover, editType)}
+            {renderCoverPicker(editCover, setEditCover, editType, selectedApp.id)}
 
             <div className="pt-1">
               <button

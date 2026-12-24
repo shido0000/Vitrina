@@ -209,6 +209,14 @@ export const notifications = pgTable(
   (table) => [index('notifications_user_read_idx').on(table.userId, table.readAt)],
 );
 
+export const storedObjects = pgTable('stored_objects', {
+  key: text('key').primaryKey(),
+  contentType: text('content_type').notNull(),
+  dataBase64: text('data_base64').notNull(),
+  size: integer('size').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 export const usersRelations = relations(users, ({ many }) => ({
   apps: many(apps),
   requests: many(requests),

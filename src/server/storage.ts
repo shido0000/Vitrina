@@ -5,12 +5,16 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { eq } from 'drizzle-orm';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
+import { db } from '../db/index.ts';
+import { storedObjects } from '../db/schema.ts';
 import { env, isS3Configured } from './env.ts';
 
 const LOCAL_STORAGE_ROOT = path.resolve(process.cwd(), '.storage');
+const DB_PERSIST_MAX_BYTES = 25 * 1024 * 1024;
 
 const s3Client = isS3Configured
   ? new S3Client({
@@ -24,8 +28,12 @@ const s3Client = isS3Configured
     })
   : null;
 
+function normalizeKey(key: string): string {
+  return key.replace(/^\/+/, '');
+}
+
 function resolveSafeLocalPath(key: string): string {
-  const cleaned = key.replace(/^\/+/, '');
+  const cleaned = normalizeKey(key);
   const resolved = path.resolve(LOCAL_STORAGE_ROOT, cleaned);
   if (!resolved.startsWith(LOCAL_STORAGE_ROOT + path.sep)) {
     throw new Error('Ruta de archivo inválida.');
@@ -54,9 +62,31 @@ export async function putObject(
     return;
   }
 
-  const target = resolveSafeLocalPath(key);
+  const safeKey = normalizeKey(key);
+  const target = resolveSafeLocalPath(safeKey);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.writeFileSync(target, body);
+
+  // Persist in Cloud SQL so covers, proofs, and packages survive container restarts
+  if (body.byteLength <= DB_PERSIST_MAX_BYTES) {
+    await db
+      .insert(storedObjects)
+      .values({
+        key: safeKey,
+        contentType,
+        dataBase64: body.toString('base64'),
+        size: body.byteLength,
+      })
+      .onConflictDoUpdate({
+        target: storedObjects.key,
+        set: {
+          contentType,
+          dataBase64: body.toString('base64'),
+          size: body.byteLength,
+          createdAt: new Date(),
+        },
+      });
+  }
 }
 
 export async function getObjectStream(key: string): Promise<{
@@ -81,15 +111,38 @@ export async function getObjectStream(key: string): Promise<{
     };
   }
 
-  const target = resolveSafeLocalPath(key);
-  if (!fs.existsSync(target)) {
+  const safeKey = normalizeKey(key);
+  const target = resolveSafeLocalPath(safeKey);
+  if (fs.existsSync(target)) {
+    const stat = fs.statSync(target);
+    return {
+      stream: fs.createReadStream(target),
+      contentLength: stat.size,
+      contentType: 'application/octet-stream',
+    };
+  }
+
+  const [row] = await db
+    .select()
+    .from(storedObjects)
+    .where(eq(storedObjects.key, safeKey));
+
+  if (!row) {
     throw new Error('Archivo no encontrado en almacenamiento.');
   }
-  const stat = fs.statSync(target);
+
+  const buffer = Buffer.from(row.dataBase64, 'base64');
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, buffer);
+  } catch {
+    // Serving directly from memory buffer if local write is unavailable
+  }
+
   return {
-    stream: fs.createReadStream(target),
-    contentLength: stat.size,
-    contentType: 'application/octet-stream',
+    stream: Readable.from(buffer),
+    contentLength: buffer.byteLength,
+    contentType: row.contentType || 'application/octet-stream',
   };
 }
 
@@ -104,10 +157,12 @@ export async function deleteObject(key: string): Promise<void> {
     return;
   }
 
-  const target = resolveSafeLocalPath(key);
+  const safeKey = normalizeKey(key);
+  const target = resolveSafeLocalPath(safeKey);
   if (fs.existsSync(target)) {
     fs.unlinkSync(target);
   }
+  await db.delete(storedObjects).where(eq(storedObjects.key, safeKey));
 }
 
 export async function objectExists(key: string): Promise<boolean> {
@@ -124,6 +179,13 @@ export async function objectExists(key: string): Promise<boolean> {
       return false;
     }
   }
-  const target = resolveSafeLocalPath(key);
-  return fs.existsSync(target);
+  const safeKey = normalizeKey(key);
+  const target = resolveSafeLocalPath(safeKey);
+  if (fs.existsSync(target)) return true;
+
+  const [row] = await db
+    .select({ key: storedObjects.key })
+    .from(storedObjects)
+    .where(eq(storedObjects.key, safeKey));
+  return Boolean(row);
 }

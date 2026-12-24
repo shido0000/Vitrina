@@ -37,7 +37,7 @@ const versionUpload = multer({
 
 const coverUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: 15 * 1024 * 1024 },
 });
 
 const proofUpload = multer({
@@ -75,6 +75,19 @@ function detectImageType(buffer: Buffer): { ext: string; mime: string } | null {
   ) {
     return { ext: 'webp', mime: 'image/webp' };
   }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(4, 8).toString('ascii') === 'ftyp' &&
+    ['avif', 'avis', 'heic', 'mif1'].includes(buffer.subarray(8, 12).toString('ascii'))
+  ) {
+    const brand = buffer.subarray(8, 12).toString('ascii');
+    if (brand === 'avif' || brand === 'avis') {
+      return { ext: 'avif', mime: 'image/avif' };
+    }
+  }
+  if (buffer.length >= 2 && buffer[0] === 0x42 && buffer[1] === 0x4d) {
+    return { ext: 'bmp', mime: 'image/bmp' };
+  }
   return null;
 }
 
@@ -84,6 +97,8 @@ const COVER_MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   gif: 'image/gif',
   webp: 'image/webp',
+  avif: 'image/avif',
+  bmp: 'image/bmp',
 };
 
 function isSafeCoverUrl(value: string): boolean {
@@ -491,7 +506,7 @@ appsRouter.post(
       if (!detected) {
         throw new HttpError(
           400,
-          'Formato de imagen no admitido. Usa JPG, PNG, WebP o GIF.',
+          'Formato de imagen no admitido. Usa JPG, PNG, WebP, AVIF, BMP o GIF.',
         );
       }
       const fileName = `${crypto.randomUUID()}.${detected.ext}`;
@@ -507,14 +522,18 @@ appsRouter.post(
 appsRouter.get('/covers/:file', async (req, res, next) => {
   try {
     const file = String(req.params.file);
-    if (!/^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|gif|webp)$/i.test(file)) {
+    if (!/^[a-zA-Z0-9._-]+\.(jpg|jpeg|png|gif|webp|avif|bmp)$/i.test(file)) {
       throw new HttpError(400, 'Nombre de imagen inválido.');
     }
     const ext = file.split('.').pop()?.toLowerCase() ?? 'jpg';
-    const { stream } = await getObjectStream(`covers/${file}`);
+    const { stream, contentLength } = await getObjectStream(`covers/${file}`);
     res.setHeader('Content-Type', COVER_MIME_BY_EXT[ext] ?? 'image/jpeg');
+    if (contentLength > 0) {
+      res.setHeader('Content-Length', String(contentLength));
+    }
     res.setHeader('Cache-Control', 'public, max-age=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    stream.on('error', next);
     stream.pipe(res);
   } catch (err) {
     if (err instanceof Error && err.message.includes('no encontrado')) {
